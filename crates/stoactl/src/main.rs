@@ -24,6 +24,7 @@ usage: stoactl <command>
 
   --yes                    don't ask before changing something
   --close-running          with --yes, also close running apps
+  --choices <a,b|none>     what the installer sets up, on a first install on Windows
   --version, --help
 
 apps: klio argus rhea enki lyra iris golem";
@@ -87,7 +88,7 @@ fn run(command: Command, consent: Consent) -> Result<(), Failure> {
         Command::Help | Command::Version => Ok(()),
         Command::List { json } => list(&engine, json),
         Command::Check => check(&engine),
-        Command::Install { app } => install(&engine, &app, consent),
+        Command::Install { app, choices } => install(&engine, &app, choices.as_deref(), consent),
         Command::Update { app: Some(app) } => update(&engine, &app, consent),
         Command::Update { app: None } => update_all(&engine, consent),
         Command::Open { app } => open(&engine, &app),
@@ -158,7 +159,12 @@ fn check(engine: &Engine) -> Result<(), Failure> {
     Ok(())
 }
 
-fn install(engine: &Engine, id: &str, consent: Consent) -> Result<(), Failure> {
+fn install(
+    engine: &Engine,
+    id: &str,
+    wanted: Option<&str>,
+    consent: Consent,
+) -> Result<(), Failure> {
     let catalog = catalog(engine)?;
     let app = find(&catalog, id)?;
     let lock = engine.lock()?;
@@ -173,6 +179,7 @@ fn install(engine: &Engine, id: &str, consent: Consent) -> Result<(), Failure> {
             ui::version(&found)
         )));
     }
+    let choices = choose(engine, app, found.installed.is_none(), wanted)?;
     let question = match found.state {
         AppState::NotInstalled => format!("Install {} {}?", app.name, app.version),
         _ => format!(
@@ -183,7 +190,41 @@ fn install(engine: &Engine, id: &str, consent: Consent) -> Result<(), Failure> {
         ),
     };
     confirm(&question, consent)?;
-    change(engine, &lock, app, consent)
+    change(engine, &lock, app, choices.as_deref(), consent)
+}
+
+fn choose(
+    engine: &Engine,
+    app: &App,
+    is_new: bool,
+    wanted: Option<&str>,
+) -> Result<Option<Vec<String>>, Failure> {
+    let offered = if is_new { engine.choices(app) } else { &[] };
+    let Some(wanted) = wanted else {
+        ui::choices(app, offered);
+        return Ok(None);
+    };
+    if offered.is_empty() {
+        return Err(Failure::Usage(format!(
+            "{} has nothing to choose here. --choices is for a first install on Windows",
+            app.name
+        )));
+    }
+    let picked: Vec<String> = match wanted {
+        "none" => Vec::new(),
+        list => list.split(',').map(String::from).collect(),
+    };
+    match picked.iter().find(|p| offered.iter().all(|t| t.id != **p)) {
+        Some(unknown) => {
+            let known: Vec<&str> = offered.iter().map(|t| t.id.as_str()).collect();
+            Err(Failure::Usage(format!(
+                "{} has no choice called {unknown}. Choices: {}",
+                app.name,
+                known.join(" ")
+            )))
+        }
+        None => Ok(Some(picked)),
+    }
 }
 
 fn update(engine: &Engine, id: &str, consent: Consent) -> Result<(), Failure> {
@@ -213,7 +254,7 @@ fn update(engine: &Engine, id: &str, consent: Consent) -> Result<(), Failure> {
         ),
         consent,
     )?;
-    change(engine, &lock, app, consent)
+    change(engine, &lock, app, None, consent)
 }
 
 fn update_all(engine: &Engine, consent: Consent) -> Result<(), Failure> {
@@ -240,7 +281,7 @@ fn update_all(engine: &Engine, consent: Consent) -> Result<(), Failure> {
     )?;
     let mut failed = false;
     for app in updates {
-        if let Err(failure) = change(engine, &lock, app, consent) {
+        if let Err(failure) = change(engine, &lock, app, None, consent) {
             failed = true;
             if let Failure::Engine(e) = failure {
                 eprintln!("{} was not updated. {e}", app.name);
@@ -254,7 +295,13 @@ fn update_all(engine: &Engine, consent: Consent) -> Result<(), Failure> {
     }
 }
 
-fn change(engine: &Engine, lock: &Lock, app: &App, consent: Consent) -> Result<(), Failure> {
+fn change(
+    engine: &Engine,
+    lock: &Lock,
+    app: &App,
+    choices: Option<&[String]>,
+    consent: Consent,
+) -> Result<(), Failure> {
     let close_running = may_close(engine, app, consent)?;
     let cancel = AtomicBool::new(false);
     let mut progress = ui::Progress::new(&app.name);
@@ -263,6 +310,7 @@ fn change(engine: &Engine, lock: &Lock, app: &App, consent: Consent) -> Result<(
         app,
         &mut Job {
             close_running,
+            choices,
             cancel: &cancel,
             progress: &mut |step| progress.show(step),
         },
@@ -346,6 +394,7 @@ fn uninstall(engine: &Engine, id: &str, consent: Consent) -> Result<(), Failure>
         app,
         &mut Job {
             close_running,
+            choices: None,
             cancel: &cancel,
             progress: &mut |_| {},
         },

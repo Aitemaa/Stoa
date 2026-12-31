@@ -199,6 +199,7 @@ impl World {
             app,
             &mut Job {
                 close_running,
+                choices: None,
                 cancel: &AtomicBool::new(false),
                 progress: &mut |_| {},
             },
@@ -212,6 +213,7 @@ impl World {
             app,
             &mut Job {
                 close_running: false,
+                choices: None,
                 cancel: &AtomicBool::new(false),
                 progress: &mut |_| {},
             },
@@ -386,6 +388,7 @@ fn cancelling_changes_nothing() {
         &app,
         &mut Job {
             close_running: false,
+            choices: None,
             cancel: &cancel,
             progress: &mut |step| {
                 if matches!(step, Step::Downloading { .. }) {

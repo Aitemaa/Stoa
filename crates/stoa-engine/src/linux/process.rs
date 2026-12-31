@@ -11,11 +11,12 @@ use std::{
 
 use stoa_core::Version;
 
-use crate::{Error, Result};
+use crate::{
+    Error, Result,
+    process::{POLL, quiet},
+};
 
 const PROBE_LIMIT: Duration = Duration::from_secs(2);
-const QUIT_LIMIT: Duration = Duration::from_secs(10);
-const POLL: Duration = Duration::from_millis(20);
 
 pub struct Running {
     pid: u32,
@@ -54,27 +55,6 @@ pub fn running(program: &Path) -> Vec<Running> {
         .collect();
     found.sort_by_key(|r| r.pid);
     found
-}
-
-pub fn quit(name: &str, program: &Path, command: &Path, arguments: &[String]) -> Result<()> {
-    let stuck = || Error::Failed(format!("{name} didn't close. Close it and try again."));
-    let deadline = Instant::now() + QUIT_LIMIT;
-    let mut child = quiet(command)
-        .args(arguments)
-        .spawn()
-        .map_err(|e| Error::io("run", command, &e))?;
-    loop {
-        let finished = child.try_wait().is_ok_and(|status| status.is_some());
-        if finished && running(program).is_empty() {
-            return Ok(());
-        }
-        if Instant::now() > deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(stuck());
-        }
-        thread::sleep(POLL);
-    }
 }
 
 pub fn reopen(program: &Path, before: &Running) -> Result<()> {
@@ -116,13 +96,4 @@ pub fn probe_version(program: &Path) -> Option<Version> {
     let mut text = String::new();
     child.stdout?.take(4096).read_to_string(&mut text).ok()?;
     Version::find_in(&text)
-}
-
-pub fn quiet(program: impl AsRef<Path>) -> Command {
-    let mut command = Command::new(program.as_ref());
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    command
 }

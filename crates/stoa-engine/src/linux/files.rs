@@ -7,9 +7,10 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use super::records::{Record, RecordedFile, Records};
-use crate::{Error, Paths, Result, download::sha256, store};
+use crate::{Error, Paths, Result, download::hex, store};
 
 #[derive(Default)]
 pub struct Staged {
@@ -217,4 +218,8 @@ fn pending_path(paths: &Paths) -> PathBuf {
 fn sibling(target: &Path, suffix: &str) -> PathBuf {
     let name = target.file_name().unwrap_or_default().to_string_lossy();
     target.with_file_name(format!(".{name}.{suffix}"))
+}
+
+fn sha256(data: &[u8]) -> String {
+    hex(&Sha256::digest(data))
 }

@@ -1,13 +1,42 @@
 use std::{
     fs::{self, File},
     io::{self, Seek, Write},
-    path::Path,
+    path::{Path, PathBuf},
     sync::atomic::AtomicBool,
 };
 
 use sha2::{Digest, Sha256};
 
-use crate::{Error, Fetch, Result, catalog::Download};
+use crate::{Error, Fetch, Paths, Result, catalog::Download, store};
+
+pub struct DownloadFolder(PathBuf);
+
+impl DownloadFolder {
+    pub fn create(paths: &Paths) -> Result<Self> {
+        let folder = paths.downloads();
+        let _ = fs::remove_dir_all(&folder);
+        store::make_parent(&folder)?;
+        let mut builder = fs::DirBuilder::new();
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        #[cfg(windows)]
+        builder.recursive(true);
+        builder
+            .create(&folder)
+            .map_err(|e| Error::io("create", &folder, &e))?;
+        Ok(Self(folder))
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for DownloadFolder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
 
 struct Checked<'a> {
     file: &'a File,
@@ -64,18 +93,16 @@ pub fn download(
         return Err(Error::Network("the download was cut short".into()));
     }
     if hex(&out.hash.finalize()) != item.sha256 {
-        return Err(Error::Verification(
-            "the download doesn't match the signed catalog".into(),
-        ));
+        return Err(mismatch());
     }
     file.rewind().map_err(|e| Error::io("read", to, &e))?;
     Ok(file)
 }
 
-pub fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+pub fn mismatch() -> Error {
+    Error::Verification("the download doesn't match the signed catalog".into())
 }
 
-pub fn sha256(data: &[u8]) -> String {
-    hex(&Sha256::digest(data))
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }

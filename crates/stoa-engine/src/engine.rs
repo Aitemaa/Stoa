@@ -9,7 +9,7 @@ use stoa_core::{AppState, Installed, Version};
 
 use crate::{
     Error, Fetch, Lock, OldApp, Paths, Result,
-    catalog::{self, App, Catalog},
+    catalog::{self, App, Catalog, Task},
     legacy, platform,
     store::{self, CheckState},
 };
@@ -33,6 +33,7 @@ pub enum Step {
 
 pub struct Job<'a> {
     pub close_running: bool,
+    pub choices: Option<&'a [String]>,
     pub cancel: &'a AtomicBool,
     pub progress: &'a mut dyn FnMut(Step),
 }
@@ -126,8 +127,12 @@ impl Engine {
         platform::is_running(&self.paths, app)
     }
 
+    pub fn choices<'a>(&self, app: &'a App) -> &'a [Task] {
+        platform::choices(app)
+    }
+
     pub fn can_close(&self, app: &App) -> bool {
-        platform::can_close(app)
+        platform::can_close(&self.paths, app)
     }
 
     pub fn install(&self, _lock: &Lock, app: &App, job: &mut Job) -> Result<Outcome> {
