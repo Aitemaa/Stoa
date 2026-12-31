@@ -38,4 +38,33 @@ jobs:
           echo "OK: $(echo "$tree" | sort -u | wc -l) crates, all pure Rust"
       - name: Check the scripts
         if: runner.os == 'Linux'
-        run: shellcheck catalog/*.sh
+        run: shellcheck catalog/*.sh scripts/*.sh
+
+  stoactl-linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p stoactl
+      - name: Check the size and the libraries it needs
+        run: |
+          bin=target/release/stoactl
+          size=$(stat -c %s "$bin")
+          echo "stoactl is $size bytes"
+          if [ "$size" -gt $((3 * 1024 * 1024)) ]; then echo "::error::stoactl is over 3 MiB"; exit 1; fi
+          libs=$(objdump -p "$bin" | awk '/NEEDED/ {print $2}')
+          echo "$libs"
+          extra=$(echo "$libs" | grep -vE '^(libc\.so\.6|libgcc_s\.so\.1|libm\.so\.6|ld-linux-x86-64\.so\.2)$' || true)
+          if [ -n "$extra" ]; then echo "::error::Unexpected libraries: $extra"; exit 1; fi
+      - name: Install, update and remove every app
+        run: |
+          docker run --rm --tmpfs /small:size=6m \
+            -v "$PWD/target/release/stoactl:/stoactl:ro" -v "$PWD/scripts:/scripts:ro" debian:12 bash -c '
+              set -e
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends curl ca-certificates jq libpangocairo-1.0-0 \
+                libwayland-cursor0 libxkbcommon0 libpulse0 > /dev/null
+              /scripts/test-stoactl.sh /stoactl /small'

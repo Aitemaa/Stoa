@@ -1,10 +1,10 @@
-use std::{collections::HashMap, fs, path::Path};
+use std::{fs, path::Path};
 
-use flate2::read::GzDecoder;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use stoa_engine::catalog::{
-    App, Catalog, Download, Linux, LinuxSetup, SCHEMA, Windows, WindowsSetup,
+use stoa_engine::{
+    archive,
+    catalog::{App, Catalog, Download, Linux, LinuxSetup, SCHEMA, Windows, WindowsSetup},
 };
 
 use crate::{Result, notes};
@@ -90,7 +90,7 @@ fn build_app(app: SuiteApp, dir: &Path) -> Result<App> {
         .map(|setup| -> Result<Linux> {
             let name = format!("{}-{version}-linux-x64.tar.gz", app.id);
             let download = download(&release, dir, &name)?;
-            let root = format!("{}-{version}-linux-x64/", app.id);
+            let root = format!("{}-{version}-linux-x64", app.id);
             check_files(&fs::read(dir.join(&name))?, &root, &setup)?;
             Ok(Linux { download, setup })
         })
@@ -137,30 +137,17 @@ fn download(release: &Release, dir: &Path, name: &str) -> Result<Download> {
 }
 
 fn check_files(tarball: &[u8], root: &str, setup: &LinuxSetup) -> Result<()> {
-    let mut archive = tar::Archive::new(GzDecoder::new(tarball));
-    let mut modes = HashMap::new();
-    for entry in archive.entries()? {
-        let entry = entry?;
-        let path = entry.path()?.to_string_lossy().into_owned();
-        let Some(inner) = path.strip_prefix(root) else {
-            return Err(format!("{path} is outside {root}").into());
-        };
-        if entry.header().entry_type().is_file()
-            && modes
-                .insert(inner.to_string(), entry.header().mode()?)
-                .is_some()
-        {
-            return Err(format!("{path} is in the tarball twice").into());
+    let wanted: Vec<&str> = setup.files.iter().map(|f| f.from.as_str()).collect();
+    archive::read_files(tarball, root, &wanted, |file| {
+        let runs = setup
+            .files
+            .iter()
+            .any(|f| f.from == file.path && f.mode == "755");
+        if runs && !file.executable {
+            return Err(format!("{} is not executable", file.path));
         }
-    }
-    for file in &setup.files {
-        let mode = modes
-            .get(&file.from)
-            .ok_or_else(|| format!("the tarball has no file {}", file.from))?;
-        if file.mode == "755" && mode & 0o100 == 0 {
-            return Err(format!("{} is not executable", file.from).into());
-        }
-    }
+        Ok(())
+    })?;
     Ok(())
 }
 
@@ -187,18 +174,12 @@ mod tests {
         .unwrap()
     }
 
-    fn error(files: &[(&str, u32)]) -> String {
-        check_files(&tarball(files), "k/", &setup())
-            .unwrap_err()
-            .to_string()
-    }
-
     #[test]
     fn checks_the_tarball_has_what_the_catalog_lists() {
-        assert!(check_files(&tarball(&[("k/klio", 0o755)]), "k/", &setup()).is_ok());
+        let check = |files: &[(&str, u32)]| check_files(&tarball(files), "k", &setup());
+        assert!(check(&[("k/klio", 0o755)]).is_ok());
+        let error = |files| check(files).unwrap_err().to_string();
         assert!(error(&[("k/other", 0o755)]).contains("no file klio"));
         assert!(error(&[("k/klio", 0o644)]).contains("not executable"));
-        assert!(error(&[("klio", 0o755)]).contains("outside"));
-        assert!(error(&[("k/klio", 0o755), ("k/klio", 0o755)]).contains("twice"));
     }
 }

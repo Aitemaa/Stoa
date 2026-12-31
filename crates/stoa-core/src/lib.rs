@@ -1,4 +1,8 @@
+mod state;
+
 use std::{fmt, str::FromStr};
+
+pub use state::{AppState, Installed, Owner};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Version {
@@ -49,6 +53,13 @@ impl fmt::Display for Version {
     }
 }
 
+impl Version {
+    pub fn find_in(text: &str) -> Option<Self> {
+        text.split_whitespace()
+            .find_map(|word| word.trim_start_matches('v').parse().ok())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -59,6 +70,14 @@ mod tests {
         let new: Version = "0.10.0".parse().unwrap();
         assert!(old < new);
         assert_eq!(new.to_string(), "0.10.0");
+    }
+
+    #[test]
+    fn finds_the_version_in_what_an_app_prints() {
+        let expected = "0.3.1".parse().ok();
+        assert_eq!(Version::find_in("golem 0.3.1 (Golem Macro)\n"), expected);
+        assert_eq!(Version::find_in("rhea v0.3.1"), expected);
+        assert_eq!(Version::find_in("usage: rhea [options]"), None);
     }
 
     #[test]
