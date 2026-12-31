@@ -6,7 +6,7 @@ set -euo pipefail
 catalog="$1"
 releases="$2"
 prefix="$HOME/.local"
-system="$(ldd --version | head -1 | grep -o '2\.[0-9]*$')"
+system="$(getconf GNU_LIBC_VERSION | cut -d' ' -f2)"
 failed=0
 
 fail() {
