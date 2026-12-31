@@ -2,7 +2,7 @@
 
 use std::{
     collections::HashMap,
-    fs,
+    env, fs,
     io::Write,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
@@ -479,8 +479,16 @@ fn an_interrupted_install_is_undone() {
     }
 }
 
+const STAND_IN: [&str; 3] = ["stand_in_for_an_open_app", "--exact", "--ignored"];
+
+#[test]
+#[ignore = "started by the tests below as if it were an app"]
+fn stand_in_for_an_open_app() {
+    thread::sleep(Duration::from_secs(60));
+}
+
 fn start_when_ready(program: &Path) -> Child {
-    let child = Command::new(program).arg("60").spawn().unwrap();
+    let child = Command::new(program).args(STAND_IN).spawn().unwrap();
     let exe = format!("/proc/{}/exe", child.id());
     while fs::read_link(&exe).ok().as_deref() != Some(program) {
         thread::sleep(Duration::from_millis(5));
@@ -500,7 +508,7 @@ fn pids_of(program: &Path) -> Vec<u32> {
 #[test]
 fn a_running_app_is_closed_and_opened_again() {
     let world = World::new();
-    let sleep = fs::read("/usr/bin/sleep").unwrap();
+    let program = fs::read(env::current_exe().unwrap()).unwrap();
     let control = br#"#!/bin/sh
 here="$(cd "$(dirname "$0")" && pwd -P)"
 for p in /proc/[0-9]*; do
@@ -513,7 +521,7 @@ exit 0
             serial,
             version,
             &[
-                ("klio", 0o755, sleep.clone()),
+                ("klio", 0o755, program.clone()),
                 ("klioctl", 0o755, control.to_vec()),
             ],
             &[("klio", "bin/klio"), ("klioctl", "bin/klioctl")],
@@ -534,7 +542,11 @@ exit 0
     let reopened = pids_of(&program);
     assert_eq!(reopened.len(), 1);
     let line = fs::read(format!("/proc/{}/cmdline", reopened[0])).unwrap();
-    assert!(line.ends_with(b"\x0060\0"), "{line:?}");
+    let line = String::from_utf8(line).unwrap();
+    assert!(
+        line.ends_with(&format!("\0{}\0", STAND_IN.join("\0"))),
+        "{line:?}"
+    );
     Command::new("kill")
         .arg(reopened[0].to_string())
         .status()
@@ -544,9 +556,9 @@ exit 0
 #[test]
 fn an_app_that_cannot_be_closed_is_left_alone() {
     let world = World::new();
-    let sleep = fs::read("/usr/bin/sleep").unwrap();
+    let program = fs::read(env::current_exe().unwrap()).unwrap();
     let publish = |serial, version: &str| {
-        let files = [("klio", 0o755, sleep.clone())];
+        let files = [("klio", 0o755, program.clone())];
         world.publish(serial, version, &files, &[("klio", "bin/klio")])
     };
     world.install(&publish(1, "0.1.0"), false).unwrap();

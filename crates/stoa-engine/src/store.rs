@@ -1,5 +1,4 @@
 use std::{
-    collections::BTreeMap,
     fs::{self, File, TryLockError},
     io::{self, Write},
     path::{Path, PathBuf},
@@ -14,25 +13,6 @@ use crate::{Error, Paths, Result};
 pub struct CheckState {
     pub highest_serial: u64,
     pub last_check: u64,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Records {
-    pub apps: BTreeMap<String, Record>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Record {
-    pub version: String,
-    pub files: Vec<RecordedFile>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct RecordedFile {
-    pub path: PathBuf,
-    pub size: u64,
-    pub modified: u64,
-    pub sha256: String,
 }
 
 pub struct Lock {
@@ -61,10 +41,6 @@ impl Lock {
             Err(TryLockError::Error(e)) => Err(Error::io("lock", &path, &e)),
         }
     }
-}
-
-pub fn records_path(paths: &Paths) -> PathBuf {
-    paths.own_data().join("installed.json")
 }
 
 pub fn check_state_path(paths: &Paths) -> PathBuf {

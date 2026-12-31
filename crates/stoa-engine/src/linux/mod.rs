@@ -2,6 +2,7 @@ mod curl;
 mod desktop;
 mod files;
 mod process;
+mod records;
 
 use std::{
     env, fs,
@@ -18,11 +19,12 @@ use crate::{
     archive::{self, ArchiveFile},
     catalog::{App, FileEntry, Linux},
     download::download,
-    store::{self, Record, Records},
+    store,
 };
 
 pub use files::recover;
 pub use process::open;
+use records::{Record, Records};
 
 pub fn fetcher() -> Box<dyn Fetch> {
     Box::new(curl::Curl)
@@ -264,7 +266,7 @@ fn probe(app: &App, path: &Path) -> Option<Version> {
 }
 
 fn record(paths: &Paths, app: &App) -> Result<Option<Record>> {
-    let mut records: Records = store::load(&store::records_path(paths))?;
+    let mut records = Records::load(paths)?;
     Ok(records.apps.remove(&app.id))
 }
 

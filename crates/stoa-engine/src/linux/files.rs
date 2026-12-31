@@ -8,11 +8,8 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    Error, Paths, Result,
-    download::sha256,
-    store::{self, Record, RecordedFile, Records},
-};
+use super::records::{Record, RecordedFile, Records};
+use crate::{Error, Paths, Result, download::sha256, store};
 
 #[derive(Default)]
 pub struct Staged {
@@ -62,7 +59,7 @@ impl Staged {
     }
 
     pub fn commit(mut self, paths: &Paths, app: &str, version: &str) -> Result<()> {
-        let mut records: Records = store::load(&store::records_path(paths))?;
+        let mut records = Records::load(paths)?;
         let previous = records.apps.get(app).cloned();
         let mut pending = Vec::new();
         for file in &self.files {
@@ -93,7 +90,7 @@ impl Staged {
                 files,
             };
             records.apps.insert(app.into(), record);
-            store::save(&store::records_path(paths), &records)
+            records.save(paths)
         });
         if let Err(e) = result {
             recover(paths)?;
@@ -157,13 +154,13 @@ pub fn recover(paths: &Paths) -> Result<()> {
         }
         remove(&sibling(&file.target, "stoa-new"))?;
     }
-    let mut records: Records = store::load(&store::records_path(paths))?;
+    let mut records = Records::load(paths)?;
     if records.apps.get(&pending.app) != pending.previous.as_ref() {
         match pending.previous {
             Some(previous) => records.apps.insert(pending.app, previous),
             None => records.apps.remove(&pending.app),
         };
-        store::save(&store::records_path(paths), &records)?;
+        records.save(paths)?;
     }
     remove(&journal)
 }
@@ -180,9 +177,9 @@ pub fn remove_recorded(paths: &Paths, app: &str, record: &Record) -> Result<Vec<
             changed.push(file.path.clone());
         }
     }
-    let mut records: Records = store::load(&store::records_path(paths))?;
+    let mut records = Records::load(paths)?;
     records.apps.remove(app);
-    store::save(&store::records_path(paths), &records)?;
+    records.save(paths)?;
     Ok(changed)
 }
 

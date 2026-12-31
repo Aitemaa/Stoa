@@ -1,5 +1,6 @@
 pub mod archive;
 pub mod catalog;
+#[cfg_attr(not(target_os = "linux"), expect(dead_code))]
 mod download;
 mod engine;
 mod error;
