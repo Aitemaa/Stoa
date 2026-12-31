@@ -79,6 +79,7 @@ The first frame uses the cached catalog and local state. The network is never on
 | Installed, update available | Update | Open, Uninstall |
 | Installed, version unknown | Open | Reinstall latest, Uninstall if Stoa can do it safely |
 | Managed by pacman | Open | Shows "Managed by pacman" |
+| Installed in a folder Stoa doesn't manage | Open | Shows where it is |
 | Working | Progress and Cancel | — |
 | Failed | Try again | Reason, open log |
 
@@ -309,7 +310,7 @@ If `curl` is missing on Linux, Stoa says so. The catalog and every download are 
 | Installed files record | Windows registry | `$XDG_DATA_HOME/stoa/installed.json` |
 | Cached catalog, highest serial | `%LOCALAPPDATA%\stoa\` | `$XDG_STATE_HOME/stoa/` |
 | Downloads, deleted after use | `%LOCALAPPDATA%\stoa\downloads\` | `$XDG_CACHE_HOME/stoa/downloads/` |
-| Logs, last 10 jobs | `%LOCALAPPDATA%\stoa\logs\` | `$XDG_STATE_HOME/stoa/logs/` |
+| Logs, last 10 jobs | `%LOCALAPPDATA%\stoa\logs\` | `$XDG_STATE_HOME/stoa/logs/`, added with the window |
 
 The cached catalog's signature is checked every time it is loaded. Without a network, Stoa still lists and opens apps.
 

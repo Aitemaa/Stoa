@@ -9,9 +9,13 @@ repository.workspace = true
 
 [dependencies]
 stoa-core.workspace = true
+flate2.workspace = true
 minisign-verify.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
+tar.workspace = true
 
 [dev-dependencies]
 minisign.workspace = true
+tempfile = "3"

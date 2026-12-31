@@ -4,7 +4,7 @@
 
 **Stoa Hub** (`stoa`) will be one small window to install, update, open and remove every app in the **K · A · R · E · L · I · G · N · A · T · I · U · S** suite on **Windows 10/11** and **Linux (Wayland)**.
 
-> **In development.** There is nothing to download yet. The signed app catalog comes first, then the command line, then the window. The full plan is in [docs/PRD.md](docs/PRD.md).
+> **In development.** There is nothing to download yet. The signed app catalog is live and the command line works on Linux. The Windows side comes next, then the window. The full plan is in [docs/PRD.md](docs/PRD.md).
 
 ## Apps
 
@@ -44,10 +44,19 @@ cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
+To try the command line on Linux, which needs `curl`:
+
+```sh
+cargo run --release -p stoactl -- list
+```
+
+`stoactl install` changes the apps in your own `~/.local`. [`scripts/test-stoactl.sh`](scripts/test-stoactl.sh) installs and removes every app, so run it in a container as [CI](.github/workflows/ci.yml) does.
+
 | Crate | Contents |
 | :--- | :--- |
-| `stoa-core` | Version comparison |
-| `stoa-engine` | Reading and verifying the catalog |
+| `stoa-core` | Version comparison and app states |
+| `stoa-engine` | Catalog, downloads, verification, installing and removing |
+| `stoactl` | The command line |
 | `stoa-catalog` | Building and signing the catalog in CI |
 
 ## License
