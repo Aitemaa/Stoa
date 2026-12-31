@@ -12,6 +12,25 @@ pub struct Paths {
 }
 
 impl Paths {
+    #[cfg(windows)]
+    pub fn from_env() -> Result<Self> {
+        let folder = |name: &str| {
+            env::var_os(name)
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .ok_or_else(|| Error::Failed(format!("Windows didn't say where %{name}% is.")))
+        };
+        let local = folder("LOCALAPPDATA")?;
+        Ok(Self {
+            bin: local.join("Programs"),
+            share: local.clone(),
+            config: folder("APPDATA")?,
+            state: local.clone(),
+            cache: local,
+        })
+    }
+
+    #[cfg(not(windows))]
     pub fn from_env() -> Result<Self> {
         let home = env::home_dir()
             .filter(|h| h.is_absolute())
@@ -40,18 +59,20 @@ impl Paths {
     }
 
     pub fn downloads(&self) -> PathBuf {
-        self.cache.join("stoa/downloads")
+        self.cache.join("stoa").join("downloads")
     }
 
     pub fn user_data(&self, id: &str) -> Vec<PathBuf> {
         let mut capitalised = id.to_string();
         capitalised[..1].make_ascii_uppercase();
         let names = [id.to_string(), format!("io.github.aitemaa.{id}")];
-        [&self.config, &self.share, &self.state]
-            .into_iter()
-            .flat_map(|base| names.iter().map(|name| base.join(name)))
+        let mut found: Vec<PathBuf> = names
+            .iter()
+            .flat_map(|name| [&self.config, &self.share, &self.state].map(|base| base.join(name)))
             .chain([self.config.join(format!("autostart/{capitalised}.desktop"))])
             .filter(|path| path.exists())
-            .collect()
+            .collect();
+        found.dedup();
+        found
     }
 }

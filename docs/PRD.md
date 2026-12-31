@@ -138,6 +138,7 @@ Kadex, Kapix, Karec, Kalab, Kavox and Kalux are the former names of the first si
 stoactl list [--json]            installed and latest versions
 stoactl check                    refresh the catalog
 stoactl install <app>            install the latest version
+        [--choices <a,b|none>]   installer choices, on a first install on Windows
 stoactl update [<app>|--all]     update one app or everything
 stoactl open <app>
 stoactl uninstall <app>
@@ -289,8 +290,9 @@ If `curl` is missing on Linux, Stoa says so. The catalog and every download are 
 
 ### 8.2 Windows backend
 
-- **Find:** `Software\Microsoft\Windows\CurrentVersion\Uninstall\{AppId}_is1` in HKCU, then HKLM. Read `DisplayVersion`, `InstallLocation` and `QuietUninstallString`. Never assume the folder name.
-- **Install:** `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=<file>` with `/CURRENTUSER`, or `/ALLUSERS` when that is how the app was installed. Add `/TASKS` on first install only, so updates keep earlier choices.
+- **Find:** `Software\Microsoft\Windows\CurrentVersion\Uninstall\{AppId}_is1` in HKCU, then HKLM. Read `DisplayVersion`, `InstallLocation` and `QuietUninstallString`. Never assume the folder name. An app counts as running when any program in its folder runs, so versions with a former name are noticed too.
+- **Install:** `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=<file>` with `/CURRENTUSER`, or `/ALLUSERS` when that is how the app was installed. Add `/TASKS` on first install only, so updates keep earlier choices. Add `/NOCLOSEAPPLICATIONS`, because otherwise a silent installer closes open apps without asking.
+- **Close before updating:** use the app's quit command. Iris and Enki have none, so ask the user to close them. The same goes for versions with a former name.
 - **Confirm:** success means exit code 0 **and** the registry shows the expected version.
 - **Self-update:** start Stoa's own installer, exit, and let the installer reopen Stoa.
 

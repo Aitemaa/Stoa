@@ -1,6 +1,5 @@
 pub mod archive;
 pub mod catalog;
-#[cfg_attr(not(target_os = "linux"), expect(dead_code))]
 mod download;
 mod engine;
 mod error;
@@ -8,8 +7,9 @@ mod fetch;
 mod legacy;
 mod paths;
 #[cfg_attr(target_os = "linux", path = "linux/mod.rs")]
-#[cfg_attr(not(target_os = "linux"), path = "unsupported.rs")]
+#[cfg_attr(windows, path = "windows/mod.rs")]
 mod platform;
+mod process;
 mod store;
 
 pub use engine::{Engine, Installation, Job, Outcome, Removed, Step};

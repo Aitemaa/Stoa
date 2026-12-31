@@ -486,6 +486,7 @@ dependencies = [
  "stoa-core",
  "tar",
  "tempfile",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

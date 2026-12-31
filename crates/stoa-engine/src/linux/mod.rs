@@ -6,7 +6,7 @@ mod records;
 
 use std::{
     env, fs,
-    os::unix::fs::{DirBuilderExt, PermissionsExt},
+    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::Command,
     sync::atomic::Ordering,
@@ -17,9 +17,9 @@ use stoa_core::{Installed, Owner, Version};
 use crate::{
     Error, Fetch, Job, OldApp, Outcome, Paths, Result, Step,
     archive::{self, ArchiveFile},
-    catalog::{App, FileEntry, Linux},
-    download::download,
-    store,
+    catalog::{App, FileEntry, Linux, Task},
+    download::{DownloadFolder, download},
+    process::{quiet, quit},
 };
 
 pub use files::recover;
@@ -80,7 +80,11 @@ pub fn is_running(paths: &Paths, app: &App) -> bool {
     !process::running(&program(paths, app)).is_empty()
 }
 
-pub fn can_close(app: &App) -> bool {
+pub fn choices(_: &App) -> &[Task] {
+    &[]
+}
+
+pub fn can_close(_: &Paths, app: &App) -> bool {
     app.linux.as_ref().is_some_and(|l| !l.setup.quit.is_empty())
 }
 
@@ -98,7 +102,7 @@ pub fn install(paths: &Paths, fetch: &dyn Fetch, app: &App, job: &mut Job) -> Re
     let tarball = download(
         fetch,
         &linux.download,
-        &folder.0.join("download"),
+        &folder.path().join("download"),
         &mut |done| progress(Step::Downloading { done, total }),
         job.cancel,
     )?;
@@ -190,7 +194,7 @@ fn check_can_close(paths: &Paths, app: &App, job: &Job) -> Result<()> {
     if !is_running(paths, app) {
         return Ok(());
     }
-    if !can_close(app) {
+    if !can_close(paths, app) {
         return Err(Error::CannotClose(app.name.clone()));
     }
     if !job.close_running {
@@ -207,9 +211,11 @@ fn close(paths: &Paths, app: &App, job: &mut Job) -> Result<Option<process::Runn
         return Ok(None);
     }
     (job.progress)(Step::Closing);
-    let quit = app.linux.as_ref().map_or(&[][..], |l| &l.setup.quit);
-    if let [command, arguments @ ..] = quit {
-        process::quit(&app.name, &program, &paths.bin.join(command), arguments)?;
+    let command = app.linux.as_ref().map_or(&[][..], |l| &l.setup.quit);
+    if let [command, arguments @ ..] = command {
+        quit(&app.name, &paths.bin.join(command), arguments, || {
+            !process::running(&program).is_empty()
+        })?;
     }
     Ok(Some(running.remove(0)))
 }
@@ -233,14 +239,14 @@ fn check_glibc(app: &App, linux: &Linux) -> Result<()> {
 fn refresh_menus(paths: &Paths) {
     let applications = paths.share.join("applications");
     if applications.is_dir() {
-        let _ = process::quiet("update-desktop-database")
+        let _ = quiet("update-desktop-database")
             .arg("-q")
             .arg(applications)
             .status();
     }
     let icons = paths.share.join("icons/hicolor");
     if icons.is_dir() {
-        let _ = process::quiet("gtk-update-icon-cache")
+        let _ = quiet("gtk-update-icon-cache")
             .args(["-q", "-t", "-f"])
             .arg(icons)
             .status();
@@ -285,25 +291,4 @@ fn target(paths: &Paths, file: &FileEntry) -> PathBuf {
 fn is_program(path: &Path) -> bool {
     path.metadata()
         .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-}
-
-struct DownloadFolder(PathBuf);
-
-impl DownloadFolder {
-    fn create(paths: &Paths) -> Result<Self> {
-        let folder = paths.downloads();
-        let _ = fs::remove_dir_all(&folder);
-        store::make_parent(&folder)?;
-        fs::DirBuilder::new()
-            .mode(0o700)
-            .create(&folder)
-            .map_err(|e| Error::io("create", &folder, &e))?;
-        Ok(Self(folder))
-    }
-}
-
-impl Drop for DownloadFolder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
 }

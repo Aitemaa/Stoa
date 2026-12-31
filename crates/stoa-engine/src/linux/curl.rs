@@ -1,13 +1,15 @@
 use std::{
-    io::{self, Read, Write},
+    io::{self, Write},
     process::{Command, Stdio},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::AtomicBool,
 };
 
-use crate::{Error, Fetch, Result};
+use crate::{
+    Error, Fetch, Result,
+    fetch::{USER_AGENT, copy},
+};
 
 const HTTP_ERROR: i32 = 22;
-const USER_AGENT: &str = concat!("Stoa/", env!("CARGO_PKG_VERSION"));
 
 pub struct Curl;
 
@@ -66,29 +68,5 @@ impl Fetch for Curl {
                 }))
             }
         }
-    }
-}
-
-fn copy(mut from: impl Read, max: u64, out: &mut dyn Write, cancel: &AtomicBool) -> Result<()> {
-    let mut buffer = vec![0; 64 * 1024];
-    let mut total = 0;
-    loop {
-        if cancel.load(Ordering::Relaxed) {
-            return Err(Error::Cancelled);
-        }
-        let n = match from.read(&mut buffer) {
-            Ok(0) => return Ok(()),
-            Ok(n) => n,
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(Error::Network(e.to_string())),
-        };
-        total += n as u64;
-        if total > max {
-            return Err(Error::Verification(
-                "the download is larger than the signed catalog says".into(),
-            ));
-        }
-        out.write_all(&buffer[..n])
-            .map_err(|e| Error::Failed(format!("Couldn't save the download: {e}.")))?;
     }
 }

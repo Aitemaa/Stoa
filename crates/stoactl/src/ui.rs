@@ -5,7 +5,10 @@ use std::{
 };
 
 use stoa_core::AppState;
-use stoa_engine::{Engine, Installation, OldApp, Step, catalog::App};
+use stoa_engine::{
+    Engine, Installation, OldApp, Step,
+    catalog::{App, Task},
+};
 
 pub fn version(found: &Installation) -> String {
     match found.installed.map(|i| i.version) {
@@ -33,6 +36,18 @@ pub fn table(rows: &[(&App, Installation)]) {
             app.version
         );
     }
+}
+
+pub fn choices(app: &App, offered: &[Task]) {
+    if offered.is_empty() {
+        return;
+    }
+    println!("The {} installer will also:", app.name);
+    for task in offered {
+        let picked = if task.default { "yes" } else { "no" };
+        println!("  {:<13}{picked:<5}{}", task.id, task.label);
+    }
+    println!("Change this with --choices <a,b> or --choices none.");
 }
 
 pub fn json(rows: &[(&App, Installation)], old: &[OldApp]) -> String {
@@ -119,14 +134,15 @@ impl Progress {
             Step::Installing => format!("Installing {}", self.name),
         };
         if self.visible && text != self.shown {
-            eprint!("\r\x1b[K{text}");
+            self.clear();
+            eprint!("{text}");
             self.shown = text;
         }
     }
 
     pub fn clear(&mut self) {
         if !self.shown.is_empty() {
-            eprint!("\r\x1b[K");
+            eprint!("\r{}\r", " ".repeat(self.shown.chars().count()));
             self.shown.clear();
         }
     }
