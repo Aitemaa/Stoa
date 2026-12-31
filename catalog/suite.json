@@ -279,6 +279,11 @@
             "mode": "755"
           },
           {
+            "from": "packaging/linux/lyra.desktop",
+            "to": "share/applications/io.github.aitemaa.lyra.desktop",
+            "mode": "644"
+          },
+          {
             "from": "assets/icons/32x32.png",
             "to": "share/icons/hicolor/32x32/apps/lyra.png",
             "mode": "644"
