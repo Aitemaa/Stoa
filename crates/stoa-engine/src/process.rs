@@ -36,11 +36,12 @@ pub fn quit(
         .spawn()
         .map_err(|e| Error::io("run", command, &e))?;
     loop {
-        let finished = child.try_wait().is_ok_and(|status| status.is_some());
-        if finished && !is_running() {
+        let finished = child.try_wait().ok().flatten();
+        if finished.is_some() && !is_running() {
             return Ok(());
         }
-        if Instant::now() > deadline {
+        let refused = finished.is_some_and(|status| !status.success());
+        if refused || Instant::now() > deadline {
             let _ = child.kill();
             let _ = child.wait();
             return Err(Error::Failed(format!(

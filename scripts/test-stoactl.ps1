@@ -96,17 +96,29 @@ foreach ($id in $old) {
 foreach ($id in $old) { Expect 0 @('uninstall', $id, '--yes') }
 
 Write-Host '## running apps'
+Install-Old $byId.klio 'v0.1.4' '*-setup.exe' '/CURRENTUSER' ''
+Expect 0 @('open', 'klio')
+Wait-Running 'klio'
+$first = (Get-Process klio).Id
+Expect 1 @('update', 'klio', '--yes')
+Assert-State 'klio' 'update-available'
+Expect 0 @('update', 'klio', '--yes', '--close-running')
+Assert-State 'klio' 'current'
+Wait-Running 'klio'
+if ((Get-Process klio).Id -eq $first) { throw 'klio was not restarted' }
+Expect 1 @('uninstall', 'klio', '--yes')
+Expect 0 @('uninstall', 'klio', '--yes', '--close-running')
+if (Get-Process klio -ErrorAction SilentlyContinue) { throw 'klio is still running' }
+
+Write-Host '## running apps that Stoa cannot close: Golem 0.3.0 has no quit command, Iris never has'
 Install-Old $byId.golem 'v0.3.0' '*-setup.exe' '/CURRENTUSER' ''
 Expect 0 @('open', 'golem')
 Wait-Running 'golem'
-Expect 1 @('update', 'golem', '--yes')
+Expect 1 @('update', 'golem', '--yes', '--close-running')
 Assert-State 'golem' 'update-available'
-Expect 0 @('update', 'golem', '--yes', '--close-running')
-Assert-State 'golem' 'current'
-Wait-Running 'golem'
-Expect 1 @('uninstall', 'golem', '--yes')
-Expect 0 @('uninstall', 'golem', '--yes', '--close-running')
-if (Get-Process golem -ErrorAction SilentlyContinue) { throw 'golem is still running' }
+Stop-Process -Name golem -Force
+Start-Sleep 1
+Expect 0 @('uninstall', 'golem', '--yes')
 Expect 0 @('install', 'iris', '--yes')
 Expect 0 @('open', 'iris')
 Wait-Running 'iris'
