@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-label="Stoa Hub: one window for the whole suite">
+  <defs>
+    <filter id="grain" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" seed="4" result="noise"/>
+      <feColorMatrix in="noise" type="matrix"
+        values="0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1" result="grey"/>
+      <feComponentTransfer in="grey" result="mask">
+        <feFuncR type="linear" slope="0.883" intercept="0.443"/>
+        <feFuncG type="linear" slope="0.883" intercept="0.443"/>
+        <feFuncB type="linear" slope="0.883" intercept="0.443"/>
+      </feComponentTransfer>
+      <feComposite in="SourceGraphic" in2="mask" operator="arithmetic" k1="1" k2="0" k3="0" k4="0"/>
+    </filter>
+  </defs>
+  <rect width="1280" height="320" rx="24" fill="#141414"/>
+  <rect x="317.5" y="77.5" width="165" height="165" rx="37.125" fill="#222222"/>
+  <path transform="translate(312 72) scale(0.171875)" d="M196 160H828M196 864H828M252 256V768M772 256V768" stroke="#4a4a4a" stroke-width="38" stroke-linecap="round" fill="none"/>
+  <g filter="url(#grain)">
+    <g transform="translate(312 72) scale(0.171875)" stroke="#ffffff" stroke-width="72" stroke-linecap="round" fill="none"><path d="M621.2 336.1A130 130 0 1 0 406.4 481.6"/><path d="M402.8 687.9A130 130 0 1 0 617.6 542.4"/></g>
+    <g transform="translate(550.5 84)" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M48.6 14.0A26.6 26.6 0 1 0 4.6 43.8"/><path d="M3.9 86.0A26.6 26.6 0 1 0 47.9 56.2"/>
+      <path d="M88 0H164M126 0V100"/>
+      <circle cx="246" cy="50" r="50"/>
+      <path d="M324 100L368 0L412 100M341 62H395"/>
+    </g>
+  </g>
+  <g transform="translate(550.5 218)" stroke="#8f8e89" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M0 0V22M18 0V22M0 11H18"/>
+    <path d="M46 0V13A9 9 0 0 0 64 13V0"/>
+    <path d="M92 0V22M92 0H101A5.5 5.5 0 0 1 101 11H92M101 11H103A5.5 5.5 0 0 1 103 22H92"/>
+  </g>
+  <circle transform="translate(312 72) scale(0.171875)" cx="512" cy="512" r="36" fill="#e8262d"/>
+  <circle cx="576.7" cy="134.0" r="7" fill="#e8262d"/>
+</svg>

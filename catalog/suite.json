@@ -1,0 +1,400 @@
+{
+  "apps": [
+    {
+      "id": "klio",
+      "name": "Klio Pad",
+      "letter": 0,
+      "summary": "Notepad and sticky notes",
+      "replaces": "Notepad, Sticky Notes",
+      "license": "MIT",
+      "repo": "https://github.com/Aitemaa/Klio",
+      "version_probe": true,
+      "windows": {
+        "app_id": "{6034B62A-3B7C-4587-B236-F6A474C7A409}",
+        "exe": "klio.exe",
+        "quit": [
+          "klio.exe",
+          "quit"
+        ],
+        "tasks": [
+          {
+            "id": "startup",
+            "label": "Start when I sign in",
+            "default": true,
+            "hint": "Keeps the Ctrl+Alt+N hotkey ready"
+          },
+          {
+            "id": "openwith",
+            "label": "Add to \"Open with\" for text files",
+            "default": true
+          },
+          {
+            "id": "desktopicon",
+            "label": "Create a desktop shortcut",
+            "default": false
+          }
+        ]
+      },
+      "linux": {
+        "min_glibc": "2.34",
+        "quit": [
+          "klio",
+          "quit"
+        ],
+        "files": [
+          {
+            "from": "klio",
+            "to": "bin/klio",
+            "mode": "755"
+          },
+          {
+            "from": "packaging/klio.desktop",
+            "to": "share/applications/klio.desktop",
+            "mode": "644"
+          },
+          {
+            "from": "assets/icon.svg",
+            "to": "share/icons/hicolor/scalable/apps/klio.svg",
+            "mode": "644"
+          },
+          {
+            "from": "assets/icon.svg",
+            "to": "share/icons/hicolor/scalable/apps/klio.sticky.svg",
+            "mode": "644"
+          },
+          {
+            "from": "assets/icon.svg",
+            "to": "share/icons/hicolor/scalable/apps/klio.editor.svg",
+            "mode": "644"
+          },
+          {
+            "from": "assets/icon.svg",
+            "to": "share/icons/hicolor/scalable/apps/klio.overlay.svg",
+            "mode": "644"
+          }
+        ]
+      }
+    },
+    {
+      "id": "argus",
+      "name": "Argus Snap",
+      "letter": 1,
+      "summary": "Screenshots, annotation and OCR",
+      "replaces": "Snipping Tool, ShareX, Lightshot",
+      "license": "MIT",
+      "repo": "https://github.com/Aitemaa/Argus",
+      "version_probe": true,
+      "windows": {
+        "app_id": "{239BEAE6-D31D-4955-9AAD-4533151CF45E}",
+        "exe": "argus.exe",
+        "quit": [
+          "argus.exe",
+          "quit"
+        ],
+        "tasks": [
+          {
+            "id": "startup",
+            "label": "Start when I sign in",
+            "default": true,
+            "hint": "Keeps the Ctrl+Shift+S and Ctrl+Shift+O hotkeys ready"
+          },
+          {
+            "id": "desktopicon",
+            "label": "Create a desktop shortcut",
+            "default": false
+          }
+        ]
+      },
+      "linux": {
+        "min_glibc": "2.35",
+        "files": [
+          {
+            "from": "argus",
+            "to": "bin/argus",
+            "mode": "755"
+          },
+          {
+            "from": "packaging/linux/argus.desktop",
+            "to": "share/applications/argus.desktop",
+            "mode": "644"
+          },
+          {
+            "from": "assets/icon.svg",
+            "to": "share/icons/hicolor/scalable/apps/argus.svg",
+            "mode": "644"
+          },
+          {
+            "from": "assets/icon.svg",
+            "to": "share/icons/hicolor/scalable/apps/argus.pin.svg",
+            "mode": "644"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rhea",
+      "name": "Rhea Reel",
+      "letter": 2,
+      "summary": "Instant replay and clip recorder",
+      "replaces": "ShadowPlay, ReLive, Game Bar, Medal",
+      "license": "MIT",
+      "repo": "https://github.com/Aitemaa/Rhea",
+      "version_probe": true,
+      "windows": {
+        "app_id": "{65369891-4E26-447C-833A-1ECAA3F067A8}",
+        "exe": "rhea.exe",
+        "quit": [
+          "rhea.exe",
+          "quit"
+        ],
+        "tasks": [
+          {
+            "id": "startup",
+            "label": "Start when I sign in",
+            "default": false,
+            "hint": "Instant replay runs in the background"
+          },
+          {
+            "id": "desktopicon",
+            "label": "Create a desktop shortcut",
+            "default": false
+          }
+        ]
+      },
+      "linux": {
+        "min_glibc": "2.34",
+        "quit": [
+          "rhea",
+          "quit"
+        ],
+        "files": [
+          {
+            "from": "rhea",
+            "to": "bin/rhea",
+            "mode": "755"
+          },
+          {
+            "from": "packaging/linux/rhea.desktop",
+            "to": "share/applications/rhea.desktop",
+            "mode": "644"
+          },
+          {
+            "from": "assets/icon.svg",
+            "to": "share/icons/hicolor/scalable/apps/rhea.svg",
+            "mode": "644"
+          }
+        ]
+      }
+    },
+    {
+      "id": "enki",
+      "name": "Enki Darkroom",
+      "letter": 3,
+      "summary": "Photo editor",
+      "replaces": "Lightroom",
+      "license": "MIT",
+      "repo": "https://github.com/Aitemaa/Enki",
+      "version_probe": true,
+      "windows": {
+        "app_id": "{A105DFBF-DC5C-4240-82F6-F4D96CE6EDA2}",
+        "exe": "enki.exe",
+        "tasks": [
+          {
+            "id": "openwith",
+            "label": "Add to \"Open with\" for photos and RAW files",
+            "default": true
+          },
+          {
+            "id": "desktopicon",
+            "label": "Create a desktop shortcut",
+            "default": false
+          }
+        ]
+      },
+      "linux": {
+        "min_glibc": "2.36",
+        "files": [
+          {
+            "from": "enki",
+            "to": "bin/enki",
+            "mode": "755"
+          },
+          {
+            "from": "packaging/linux/enki.desktop",
+            "to": "share/applications/enki.desktop",
+            "mode": "644"
+          },
+          {
+            "from": "assets/icon.svg",
+            "to": "share/icons/hicolor/scalable/apps/enki.svg",
+            "mode": "644"
+          }
+        ]
+      }
+    },
+    {
+      "id": "lyra",
+      "name": "Lyra Audio",
+      "letter": 4,
+      "summary": "Soundboard and voice changer",
+      "replaces": "Voicemod, Soundpad",
+      "license": "GPL-3.0",
+      "repo": "https://github.com/Aitemaa/Lyra",
+      "version_probe": false,
+      "windows": {
+        "app_id": "{41709DE9-BE8D-46E2-A9F4-B1DEB75A5F83}",
+        "exe": "lyra.exe",
+        "quit": [
+          "lyractl.exe",
+          "quit"
+        ],
+        "tasks": [
+          {
+            "id": "addtopath",
+            "label": "Add the lyractl command to PATH",
+            "default": true
+          },
+          {
+            "id": "desktopicon",
+            "label": "Create a desktop shortcut",
+            "default": false
+          }
+        ]
+      },
+      "linux": {
+        "min_glibc": "2.35",
+        "quit": [
+          "lyractl",
+          "quit"
+        ],
+        "files": [
+          {
+            "from": "lyra",
+            "to": "bin/lyra",
+            "mode": "755"
+          },
+          {
+            "from": "lyractl",
+            "to": "bin/lyractl",
+            "mode": "755"
+          },
+          {
+            "from": "assets/icons/32x32.png",
+            "to": "share/icons/hicolor/32x32/apps/lyra.png",
+            "mode": "644"
+          },
+          {
+            "from": "assets/icons/128x128.png",
+            "to": "share/icons/hicolor/128x128/apps/lyra.png",
+            "mode": "644"
+          },
+          {
+            "from": "assets/icons/128x128@2x.png",
+            "to": "share/icons/hicolor/256x256/apps/lyra.png",
+            "mode": "644"
+          }
+        ]
+      }
+    },
+    {
+      "id": "iris",
+      "name": "Iris Loupe",
+      "letter": 5,
+      "summary": "Image viewer",
+      "replaces": "Windows Photos",
+      "license": "MIT",
+      "repo": "https://github.com/Aitemaa/Iris",
+      "version_probe": true,
+      "windows": {
+        "app_id": "{C43B1ACA-798F-4C62-B89D-EF82C6B30AD3}",
+        "exe": "iris.exe",
+        "tasks": [
+          {
+            "id": "openwith",
+            "label": "Add to \"Open with\" for image files",
+            "default": true
+          },
+          {
+            "id": "desktopicon",
+            "label": "Create a desktop shortcut",
+            "default": false
+          }
+        ]
+      },
+      "linux": {
+        "min_glibc": "2.34",
+        "files": [
+          {
+            "from": "iris",
+            "to": "bin/iris",
+            "mode": "755"
+          },
+          {
+            "from": "packaging/linux/iris.desktop",
+            "to": "share/applications/iris.desktop",
+            "mode": "644"
+          },
+          {
+            "from": "assets/icon.svg",
+            "to": "share/icons/hicolor/scalable/apps/iris.svg",
+            "mode": "644"
+          }
+        ]
+      }
+    },
+    {
+      "id": "golem",
+      "name": "Golem Macro",
+      "letter": 6,
+      "summary": "Keyboard and mouse macros",
+      "replaces": "AutoHotkey, G HUB and Synapse macros",
+      "license": "MIT",
+      "repo": "https://github.com/Aitemaa/Golem",
+      "version_probe": true,
+      "windows": {
+        "app_id": "{6130171C-1A57-4879-BA39-C66C0304C5F5}",
+        "exe": "golem.exe",
+        "quit": [
+          "golem.exe",
+          "quit"
+        ],
+        "tasks": [
+          {
+            "id": "startup",
+            "label": "Start when I sign in",
+            "default": false
+          },
+          {
+            "id": "desktopicon",
+            "label": "Create a desktop shortcut",
+            "default": false
+          }
+        ]
+      },
+      "linux": {
+        "min_glibc": "2.34",
+        "quit": [
+          "golem",
+          "quit"
+        ],
+        "files": [
+          {
+            "from": "golem",
+            "to": "bin/golem",
+            "mode": "755"
+          },
+          {
+            "from": "packaging/linux/golem.desktop",
+            "to": "share/applications/golem.desktop",
+            "mode": "644"
+          },
+          {
+            "from": "assets/icon.svg",
+            "to": "share/icons/hicolor/scalable/apps/golem.svg",
+            "mode": "644"
+          }
+        ]
+      }
+    }
+  ]
+}
