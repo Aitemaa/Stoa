@@ -27,7 +27,7 @@ usage: stoactl <command>
   --choices <a,b|none>     what the installer sets up, on a first install on Windows
   --version, --help
 
-apps: klio argus rhea enki lyra iris golem stoa";
+apps: klio argus rhea enki lyra iris golem nabu stoa";
 
 enum Failure {
     Engine(Error),

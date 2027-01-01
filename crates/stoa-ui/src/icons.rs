@@ -63,6 +63,7 @@ pub fn app(id: &str, size: u32) -> Option<Pixmap> {
         "lyra" => include_bytes!("../../../assets/apps/lyra.png"),
         "iris" => include_bytes!("../../../assets/apps/iris.png"),
         "golem" => include_bytes!("../../../assets/apps/golem.png"),
+        "nabu" => include_bytes!("../../../assets/apps/nabu.png"),
         "stoa" => include_bytes!("../../../assets/apps/stoa.png"),
         _ => return None,
     };

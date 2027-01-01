@@ -34,7 +34,7 @@ while read -r app; do
 
     allowed="$(get .linux.min_glibc)"
     while read -r bin; do
-        needed="$(objdump -p "$prefix/$bin" | grep -o 'GLIBC_[A-Z0-9._]*' |
+        needed="$(objdump -p "$prefix/$bin" | { grep -o 'GLIBC_[A-Z0-9._]*' || true; } |
             sed 's/GLIBC_ABI_DT_RELR/2.36/; s/GLIBC_//' | sort -Vu | tail -1)"
         is_newer "$needed" "$allowed" && fail "$id: $bin needs glibc $needed, the catalog says $allowed"
     done < <(jq -r '.linux.files[].to | select(startswith("bin/"))' <<< "$app")

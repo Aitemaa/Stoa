@@ -155,7 +155,7 @@ stoactl --version
 stoa --version | --bench-startup | --screenshot <out.png> [--light] [--view <name>] [--size <w>x<h>] [--scale <n>]
 ```
 
-- App names are the short ones: `klio`, `argus`, `rhea`, `enki`, `lyra`, `iris`, `golem`, `stoa`.
+- App names are the short ones: `klio`, `argus`, `rhea`, `enki`, `lyra`, `iris`, `golem`, `nabu`, `stoa`.
 - Commands that change something ask for confirmation. `--yes` skips it, and closing a running app also needs `--close-running`.
 - Exit codes: `0` success, `1` failed, `2` nothing to do or not installed, `3` network error, `4` verification failed, `64` wrong usage.
 
@@ -347,7 +347,7 @@ The cached catalog's signature is checked every time it is loaded. Without a net
 
 ## 11. Work Needed in Other Repos
 
-All seven apps have public Windows and Linux releases as of 2026-12-31.
+All seven apps have public Windows and Linux releases as of 2026-12-31, and Nabu since 2027-01-01.
 
 | Repo | Work | Needed for |
 | :--- | :--- | :--- |
