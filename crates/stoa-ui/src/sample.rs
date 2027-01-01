@@ -33,7 +33,7 @@ const fn release(
     }
 }
 
-const RELEASES: [Release; 8] = [
+const RELEASES: [Release; 9] = [
     release("klio", "0.1.5", Some("0.1.5"), 2_100_000, 267_000),
     release("argus", "0.1.6", Some("0.1.6"), 2_600_000, 826_000),
     release("rhea", "0.3.1", Some("0.3.0"), 3_000_000, 810_000),
@@ -41,6 +41,7 @@ const RELEASES: [Release; 8] = [
     release("lyra", "0.1.7", None, 5_400_000, 6_500_000),
     release("iris", "0.2.5", Some("0.2.4"), 2_800_000, 1_300_000),
     release("golem", "0.3.1", None, 2_800_000, 634_000),
+    release("nabu", "0.1.0", None, 3_093_000, 1_949_000),
     release("stoa", "99.0.0", Some("0.1.0"), 1_600_000, 1_200_000),
 ];
 

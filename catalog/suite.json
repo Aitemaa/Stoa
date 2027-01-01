@@ -410,6 +410,58 @@
       }
     },
     {
+      "id": "nabu",
+      "name": "Nabu Files",
+      "letter": 7,
+      "summary": "File manager for people and agents",
+      "replaces": "File Explorer",
+      "license": "MIT",
+      "repo": "https://github.com/Aitemaa/Nabu",
+      "version_probe": true,
+      "windows": {
+        "app_id": "{971BCD90-AAEE-4BB5-B736-F39494353102}",
+        "exe": "nabu.exe",
+        "tasks": [
+          {
+            "id": "addtopath",
+            "label": "Add the nabu command to PATH",
+            "default": true,
+            "hint": "Agent apps need it to start Nabu"
+          },
+          {
+            "id": "foldermenu",
+            "label": "Add \"Open in Nabu Files\" to the menu of folders",
+            "default": false
+          },
+          {
+            "id": "desktopicon",
+            "label": "Create a desktop shortcut",
+            "default": false
+          }
+        ]
+      },
+      "linux": {
+        "min_glibc": "2.31",
+        "files": [
+          {
+            "from": "nabu",
+            "to": "bin/nabu",
+            "mode": "755"
+          },
+          {
+            "from": "packaging/linux/nabu.desktop",
+            "to": "share/applications/nabu.desktop",
+            "mode": "644"
+          },
+          {
+            "from": "assets/icon.svg",
+            "to": "share/icons/hicolor/scalable/apps/nabu.svg",
+            "mode": "644"
+          }
+        ]
+      }
+    },
+    {
       "id": "stoa",
       "name": "Stoa Hub",
       "letter": 12,

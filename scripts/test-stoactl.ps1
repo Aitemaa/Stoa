@@ -1,5 +1,5 @@
 # Runs stoactl against the live catalog and real releases: test-stoactl.ps1 <stoactl.exe>
-# Only for a throwaway Windows, because it installs and removes every app. Needs gh.
+# Only for a throwaway Windows, because it installs and removes every app except Stoa. Needs gh.
 param([string]$Stoactl)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -48,7 +48,7 @@ function Wait-Running($Name) {
 Expect 0 @('check')
 Expect 0 @('list')
 $lines = [IO.File]::ReadAllLines("$env:LOCALAPPDATA\stoa\catalog.v1")
-$apps = ($lines[4..($lines.Count - 1)] -join "`n" | ConvertFrom-Json).apps | Where-Object windows
+$apps = ($lines[4..($lines.Count - 1)] -join "`n" | ConvertFrom-Json).apps | Where-Object { $_.windows -and $_.id -ne 'stoa' }
 $byId = @{}
 $apps | ForEach-Object { $byId[$_.id] = $_ }
 

@@ -77,8 +77,13 @@ fn unlink(line: &str) -> String {
         let Some((_, tail)) = after.split_once(')') else {
             break;
         };
-        out.push_str(&rest[..open]);
-        out.push_str(label);
+        match rest[..open].strip_suffix('!') {
+            Some(before) => out.push_str(before),
+            None => {
+                out.push_str(&rest[..open]);
+                out.push_str(label);
+            }
+        }
         rest = tail;
     }
     out + rest
@@ -105,6 +110,12 @@ mod tests {
             to_plain_text("See the [notes](https://a.b/c) here [now]."),
             "See the notes here [now]."
         );
+    }
+
+    #[test]
+    fn pictures_are_left_out() {
+        let notes = "Intro.\n\n![The window](https://a.b/c.png)\n\n- New! [Notes](https://a.b/c)";
+        assert_eq!(to_plain_text(notes), "Intro.\n\n- New! Notes");
     }
 
     #[test]

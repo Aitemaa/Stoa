@@ -65,6 +65,7 @@ stoactl update --all
 | [Lyra Audio](https://github.com/Aitemaa/Lyra) | Soundboard and voice changer |
 | [Iris Loupe](https://github.com/Aitemaa/Iris) | Image viewer |
 | [Golem Macro](https://github.com/Aitemaa/Golem) | Keyboard and mouse macros |
+| [Nabu Files](https://github.com/Aitemaa/Nabu) | File manager for people and agents |
 
 ## The catalog
 

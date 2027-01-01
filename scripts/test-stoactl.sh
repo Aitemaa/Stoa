@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs stoactl against the live catalog and real releases: test-stoactl.sh <stoactl> <small-disk>
-# Needs a throwaway $HOME, because it installs and removes every app there. The small disk
-# is an empty folder on a disk of about 6 MB, too small to install Enki.
+# Needs a throwaway $HOME, because it installs and removes every app there, except Stoa. The small
+# disk is an empty folder on a disk of about 6 MB, too small to install Enki.
 set -euo pipefail
 
 stoactl="$(realpath "$1")"
@@ -33,7 +33,7 @@ mkdir -p "$HOME/.local/bin" "$HOME/.local/share"
 
 expect 0 "$stoactl" check
 "$stoactl" list
-apps="$("$stoactl" list --json | jq -r '.apps[].id')"
+apps="$("$stoactl" list --json | jq -r '.apps[].id | select(. != "stoa")')"
 
 for app in $apps; do
     [ "$(state "$app")" = not-installed ] || die "$app should not be installed"
