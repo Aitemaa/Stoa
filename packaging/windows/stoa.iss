@@ -113,12 +113,12 @@ end;
 // Runs after a failed install too, so Stoa always comes back and can say what happened.
 procedure DeinitializeSetup();
 var
-  Program: String;
+  Stoa: String;
   ResultCode: Integer;
 begin
-  Program := ExpandConstant('{param:reopen}');
-  if (Program <> '') and FileExists(Program) then
-    Exec(Program, '--updated {#AppVersion}', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
+  Stoa := ExpandConstant('{param:reopen}');
+  if (Stoa <> '') and FileExists(Stoa) then
+    Exec(Stoa, '--updated {#AppVersion}', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
 end;
 
 function InitializeUninstall(): Boolean;
