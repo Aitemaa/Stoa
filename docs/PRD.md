@@ -258,7 +258,7 @@ Keys:
 - Both are real keys from M0. There is no separate test key in a shipped build.
 - Backup public key, created 2026-12-31: `RWSUeSrHogD+KlAXzuvWiTL30uFywGq/XFGgE0iUyQYMGPTTXuEJuiAu`. The main key is created with the repo.
 - Before v0.1, the backup moves to two places away from GitHub: a password manager and an offline USB drive. Its password is stored apart from the USB drive.
-- The backup must sign a test file that Stoa accepts before v0.1 ships.
+- The backup must sign a test file that Stoa accepts before v0.1 ships. `scripts/test-key.sh <key file>` checks that, and should be run on the copy on the USB drive.
 - If the backup is lost before v0.1, make a new one. After v0.1, installed copies cannot learn a new backup unless the main key still works.
 
 Rules:

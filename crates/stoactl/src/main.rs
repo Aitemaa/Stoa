@@ -148,8 +148,18 @@ fn check(engine: &Engine) -> Result<(), Failure> {
     let mut updates = 0;
     for app in &catalog.apps {
         let found = engine.inspect(app)?;
-        if found.state == AppState::UpdateAvailable {
-            println!("{} {} → {}", app.name, ui::version(&found), app.version);
+        let installed = found.installed.and_then(|i| i.version);
+        if installed.is_some() && installed < app.version.parse().ok() {
+            let note = match found.state {
+                AppState::UpdateAvailable => String::new(),
+                other => format!(" ({})", other.label()),
+            };
+            println!(
+                "{} {} → {}{note}",
+                app.name,
+                ui::version(&found),
+                app.version
+            );
             updates += 1;
         }
     }

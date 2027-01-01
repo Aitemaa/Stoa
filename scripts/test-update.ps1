@@ -107,3 +107,4 @@ Wait-For 'the folder to be gone' { -not (Test-Path $folder) -and -not (Test-Path
 $path = [Environment]::GetEnvironmentVariable('Path', 'User')
 Assert (-not ("$path".Split(';') -contains $folder)) "PATH still has Stoa: $path"
 Write-Host 'All update checks passed.'
+exit 0
