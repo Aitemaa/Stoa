@@ -33,9 +33,9 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-$(mktemp -d)}"
 chmod 700 "$XDG_RUNTIME_DIR"
 export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman
 config="$(mktemp)"
-echo 'output HEADLESS-1 resolution 1000x720
+echo 'output HEADLESS-1 resolution 1000x800
 default_border none
-for_window [app_id="stoa"] floating enable, resize set 880 620, move position 60 50
+for_window [app_id="stoa"] floating enable, resize set 880 695, move position 60 50
 for_window [app_id="io.github.aitemaa.klio"] move scratchpad
 for_window [app_id="klio"] move scratchpad
 exec env > '"$XDG_RUNTIME_DIR"'/session' > "$config"

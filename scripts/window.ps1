@@ -4,7 +4,7 @@ New-Item -Force -ItemType Directory $Pictures | Out-Null
 $Pictures = (Resolve-Path $Pictures).Path
 $window = [IntPtr]::Zero
 
-Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;

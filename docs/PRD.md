@@ -333,7 +333,7 @@ The cached catalog's signature is checked every time it is loaded. Without a net
 - **The list is the interface.** Rows are 74 px high with 44 px icons, or 62 px and 40 px below 720 px wide. Versions, statuses and buttons line up in columns.
 - Red appears only as a small dot beside "Update available" and in "Update failed".
 - State is never shown by colour alone. Every state has a text label.
-- Default window 880 × 620, minimum 560 × 480. The list scrolls when it does not fit.
+- Default window 880 × 695, which fits eight apps, minimum 560 × 480. The list scrolls when it does not fit. On Windows, a new window is never larger than the free part of the screen.
 - Errors say what happened and what to do: "Couldn't reach GitHub. Your apps still work. Try again."
 - **Brand:** icon with a split white **S**, a `#4A4A4A` column motif and a `#E8262D` focal mark. Banner in the suite's 1280 × 320 lockup, `STOA` / `HUB`.
 

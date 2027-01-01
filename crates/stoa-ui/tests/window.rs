@@ -7,7 +7,7 @@ use stoa_ui::{
     Work, paint, sample,
 };
 
-const WIDE: (u32, u32) = (880, 620);
+const WIDE: (u32, u32) = (880, 695);
 const SMALL: (u32, u32) = (560, 480);
 
 fn view(name: &str) -> Ui {

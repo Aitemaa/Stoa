@@ -13,7 +13,14 @@ Wait-For 'the window' { Find-Stoa }
 Write-Host "shown after about $($clock.ElapsedMilliseconds) ms"
 $inside = New-Object Area
 [Native]::GetClientRect($window, [ref]$inside) | Out-Null
-Assert ($inside.Right -eq 880 -and $inside.Bottom -eq 620) "the window is $($inside.Right) x $($inside.Bottom)"
+$outside = New-Object Area
+[Native]::GetWindowRect($window, [ref]$outside) | Out-Null
+$free = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$frame = $outside.Bottom - $outside.Top - $inside.Bottom
+$height = [math]::Min(695, $free.Height - $frame)
+Write-Host "the window is $($inside.Right) x $($inside.Bottom), with $($free.Height) of free screen height"
+Assert ($inside.Right -eq 880 -and $inside.Bottom -eq $height) "the window should be 880 x $height"
+Assert ($outside.Top -ge $free.Top -and $outside.Bottom -le $free.Bottom) 'the window is not fully on the screen'
 Wait-For 'the catalog' { Test-Path "$env:LOCALAPPDATA\stoa\catalog.v1" }
 Save-Picture '1-first-run'
 

@@ -70,7 +70,7 @@ fn screenshot(args: &[String]) -> Result<(), String> {
             "--view" => view = value()?,
             "--scale" => scale = value()?.parse().map_err(|_| "--scale needs a number")?,
             "--size" => {
-                let (w, h) = value()?.split_once('x').ok_or("--size needs 880x620")?;
+                let (w, h) = value()?.split_once('x').ok_or("--size needs 880x695")?;
                 let side = |text: &str| text.parse::<u32>().map_err(|e| format!("--size: {e}"));
                 size = (side(w)?, side(h)?);
             }
