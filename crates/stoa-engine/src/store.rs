@@ -15,6 +15,18 @@ pub struct CheckState {
     pub last_check: u64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub auto_check: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { auto_check: true }
+    }
+}
+
 pub struct Lock {
     file: File,
 }
@@ -45,6 +57,10 @@ impl Lock {
 
 pub fn check_state_path(paths: &Paths) -> PathBuf {
     paths.own_state().join("check.json")
+}
+
+pub fn settings_path(paths: &Paths) -> PathBuf {
+    paths.config.join("stoa").join("settings.json")
 }
 
 pub fn catalog_path(paths: &Paths) -> PathBuf {

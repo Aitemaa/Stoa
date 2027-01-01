@@ -5,7 +5,9 @@ mod process;
 mod records;
 
 use std::{
-    env, fs,
+    env,
+    ffi::OsStr,
+    fs,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::Command,
@@ -17,7 +19,7 @@ use stoa_core::{Installed, Owner, Version};
 use crate::{
     Error, Fetch, Job, OldApp, Outcome, Paths, Result, Step,
     archive::{self, ArchiveFile},
-    catalog::{App, FileEntry, Linux, Task},
+    catalog::{App, FileEntry, Linux, Notice, Task},
     download::{DownloadFolder, download},
     process::{quiet, quit},
 };
@@ -86,6 +88,19 @@ pub fn choices(_: &App) -> &[Task] {
 
 pub fn can_close(_: &Paths, app: &App) -> bool {
     app.linux.as_ref().is_some_and(|l| !l.setup.quit.is_empty())
+}
+
+pub fn show(target: &OsStr) -> Result<()> {
+    let mut command = quiet("xdg-open");
+    process::start(command.arg(target), Path::new("xdg-open"))
+}
+
+pub fn notice(app: &App) -> Option<&Notice> {
+    app.linux.as_ref()?.setup.notice.as_ref()
+}
+
+pub fn download_size(app: &App) -> Option<u64> {
+    Some(app.linux.as_ref()?.download.size)
 }
 
 pub fn install(paths: &Paths, fetch: &dyn Fetch, app: &App, job: &mut Job) -> Result<Outcome> {

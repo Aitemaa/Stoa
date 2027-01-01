@@ -1,6 +1,6 @@
 use std::{
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::atomic::AtomicBool,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -9,9 +9,9 @@ use stoa_core::{AppState, Installed, Version};
 
 use crate::{
     Error, Fetch, Lock, OldApp, Paths, Result,
-    catalog::{self, App, Catalog, Task},
+    catalog::{self, App, Catalog},
     legacy, platform,
-    store::{self, CheckState},
+    store::{self, CheckState, Settings},
 };
 
 const CATALOG_URL: &str = "https://aitemaa.github.io/Stoa/catalog.v1";
@@ -127,10 +127,6 @@ impl Engine {
         platform::is_running(&self.paths, app)
     }
 
-    pub fn choices<'a>(&self, app: &'a App) -> &'a [Task] {
-        platform::choices(app)
-    }
-
     pub fn can_close(&self, app: &App) -> bool {
         platform::can_close(&self.paths, app)
     }
@@ -160,6 +156,29 @@ impl Engine {
     pub fn open(&self, app: &App) -> Result<()> {
         let path = self.inspect(app)?.path;
         platform::open(&path.ok_or_else(|| Error::NotInstalled(app.name.clone()))?)
+    }
+
+    pub fn open_link(&self, url: &str) -> Result<()> {
+        if !url.starts_with("https://") {
+            return Err(Error::Failed(format!("{url} is not a web address.")));
+        }
+        platform::show(url.as_ref())
+    }
+
+    pub fn open_file(&self, file: &Path) -> Result<()> {
+        platform::show(file.as_os_str())
+    }
+
+    pub fn user_data(&self, app: &App) -> Vec<PathBuf> {
+        self.paths.user_data(&app.id)
+    }
+
+    pub fn settings(&self) -> Settings {
+        store::load(&store::settings_path(&self.paths)).unwrap_or_default()
+    }
+
+    pub fn save_settings(&self, settings: &Settings) -> Result<()> {
+        store::save(&store::settings_path(&self.paths), settings)
     }
 
     pub fn old_apps(&self) -> Vec<OldApp> {

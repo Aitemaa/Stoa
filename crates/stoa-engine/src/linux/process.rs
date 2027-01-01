@@ -11,11 +11,9 @@ use std::{
 
 use stoa_core::Version;
 
-use crate::{
-    Error, Result,
-    process::{POLL, quiet},
-};
+use crate::{Error, Result, process::quiet};
 
+const PROBE_POLL: Duration = Duration::from_millis(1);
 const PROBE_LIMIT: Duration = Duration::from_secs(2);
 
 pub struct Running {
@@ -63,19 +61,20 @@ pub fn reopen(program: &Path, before: &Running) -> Result<()> {
     if let Some(folder) = before.folder.as_ref().filter(|f| f.is_dir()) {
         command.current_dir(folder);
     }
-    start(command, program)
+    start(&mut command, program)
 }
 
 pub fn open(program: &Path) -> Result<()> {
-    start(quiet(program), program)
+    start(&mut quiet(program), program)
 }
 
-fn start(mut command: Command, program: &Path) -> Result<()> {
-    command
+pub fn start(command: &mut Command, program: &Path) -> Result<()> {
+    let mut child = command
         .process_group(0)
         .spawn()
-        .map(drop)
-        .map_err(|e| Error::io("open", program, &e))
+        .map_err(|e| Error::io("open", program, &e))?;
+    thread::spawn(move || child.wait());
+    Ok(())
 }
 
 pub fn probe_version(program: &Path) -> Option<Version> {
@@ -91,7 +90,7 @@ pub fn probe_version(program: &Path) -> Option<Version> {
             let _ = child.wait();
             return None;
         }
-        thread::sleep(POLL);
+        thread::sleep(PROBE_POLL);
     }
     let mut text = String::new();
     child.stdout?.take(4096).read_to_string(&mut text).ok()?;

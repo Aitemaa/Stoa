@@ -93,12 +93,13 @@ Description, what it replaces, installed and latest version, download size, plai
 
 - **Windows:** before a first install, show the choices the app's own installer offers (desktop shortcut, start at sign-in, "Open with", `lyractl` on PATH) with that installer's defaults. Pass them with `/TASKS`. Klio and Argus start at sign-in by default, so this must be visible rather than silent.
 - **Linux:** install into `~/.local` without root.
-- **Golem on Linux** needs a udev rule and membership of the `input` group to send keys. Stoa never runs `sudo`. It shows the command and the warning from Golem's README.
-- **Lyra on Windows** needs VB-CABLE. Stoa links to it and does not install it.
+- **Apps that need more setup** have a `notice` in the catalog: a short text and a link. Stoa shows it before installing and on the app page.
+  - **Golem on Linux** needs a udev rule and membership of the `input` group to send keys. Stoa never runs `sudo`. It shows the warning and links to the command in Golem's README.
+  - **Lyra on Windows** needs VB-CABLE. Stoa links to the steps and does not install it.
 
 ### 5.4 Update
 
-- Check when the window opens, at most once every 6 hours, plus **Check now**. The automatic check can be turned off.
+- Check when the window opens, at most once every 6 hours, plus **Check now**. The automatic check can be turned off in the help dialog.
 - If an app is running, ask first: "Rhea is running and will be closed. Unsaved recordings may be lost." Reopen it afterwards if it was running.
 - **Update all** asks once, lists the running apps, and lets the user leave them out. Apps update one at a time. One failure does not stop the rest. While they run, a waiting app has **Skip** and the header has **Stop after this one**.
 - Updating keeps the user's earlier installer choices and install scope.
@@ -126,10 +127,12 @@ Kadex, Kapix, Karec, Kalab, Kavox and Kalux are the former names of the first si
 | Key | Action |
 | :--- | :--- |
 | `Up` / `Down` | Select an app |
-| `Enter` | Run the main button |
+| `Enter` | Run the main button, or confirm a question |
+| `Right` | Show the app's details |
+| `Tab` / `Shift+Tab`, `Space` | Move to any button, and press it |
 | `U` / `Shift+U` | Update selected / update all |
 | `Ctrl+R` | Check now |
-| `?` | Shortcuts |
+| `?` or `F1` | Shortcuts |
 | `Esc` | Back, or close the window |
 
 `stoa` opens the window. `stoactl` is the command line, following the `lyra` / `lyractl` split. A separate console program is needed because a Windows GUI program does not print reliably to the terminal that started it.
@@ -144,7 +147,7 @@ stoactl open <app>
 stoactl uninstall <app>
 stoactl --version
 
-stoa --version | --bench-startup | --screenshot <out.png> [--light] [--view home|app|progress]
+stoa --version | --bench-startup | --screenshot <out.png> [--light] [--view <name>] [--size <w>x<h>] [--scale <n>]
 ```
 
 - App names are the short ones: `klio`, `argus`, `rhea`, `enki`, `lyra`, `iris`, `golem`, `stoa`.
@@ -210,6 +213,7 @@ One file at `https://aitemaa.github.io/Stoa/catalog.v1`. The first four lines ar
 - `letter` is the position in KARELIGNATIUS and sets the row order.
 - `min_glibc` is 2.35 or lower for every app except Enki, which needs 2.36 and so does not start on Ubuntu 22.04.
 - `quit` is set per system, because Argus only has it on Windows.
+- `notice` is optional and set per system: `{ "text": "…", "link": "https://…" }`.
 - An app may omit `windows` or `linux`. It then shows as unavailable on that system.
 - Unknown fields are ignored. A higher `schema` shows "Update Stoa to continue" and leaves installed apps usable.
 
@@ -272,7 +276,7 @@ Rules:
   - `crates/stoactl`: `stoactl`, the console program.
   - `crates/stoa-catalog`: builds and signs the catalog in CI. Not shipped to users.
 - **Dependency policy:** no `cc`, `cmake`, `pkg-config`, `wayland-sys`, `webview2`, `wry`, `tauri`, `winit` or `wgpu`, enforced in CI.
-- **Threads:** the UI thread never touches the network, disk installs or child processes. One worker runs jobs in order and sends progress over a channel. No async runtime.
+- **Threads:** the UI thread never touches the network, disk installs or child processes. Jobs run one after another on their own thread and send progress over a channel. Closing the window cancels a download, but a step that replaces files is finished first. No async runtime.
 - **One change at a time:** a lock file is shared by `stoa` and `stoactl`, so they cannot modify apps at the same time.
 
 ### 8.1 Main technical choices
@@ -312,7 +316,7 @@ If `curl` is missing on Linux, Stoa says so. The catalog and every download are 
 | Installed files record | Windows registry | `$XDG_DATA_HOME/stoa/installed.json` |
 | Cached catalog, highest serial | `%LOCALAPPDATA%\stoa\` | `$XDG_STATE_HOME/stoa/` |
 | Downloads, deleted after use | `%LOCALAPPDATA%\stoa\downloads\` | `$XDG_CACHE_HOME/stoa/downloads/` |
-| Logs, last 10 jobs | `%LOCALAPPDATA%\stoa\logs\` | `$XDG_STATE_HOME/stoa/logs/`, added with the window |
+| Installer logs, last 10 jobs | `%LOCALAPPDATA%\stoa\logs\` | None, because no installer runs |
 
 The cached catalog's signature is checked every time it is loaded. Without a network, Stoa still lists and opens apps.
 

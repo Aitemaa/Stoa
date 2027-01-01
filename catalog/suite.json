@@ -259,7 +259,11 @@
             "label": "Create a desktop shortcut",
             "default": false
           }
-        ]
+        ],
+        "notice": {
+          "text": "Lyra needs VB-CABLE, a free program from another company, so that Discord and games can hear it. Stoa doesn't install it.",
+          "link": "https://github.com/Aitemaa/Lyra#windows-10-and-11"
+        }
       },
       "linux": {
         "min_glibc": "2.35",
@@ -398,7 +402,11 @@
             "to": "share/icons/hicolor/scalable/apps/golem.svg",
             "mode": "644"
           }
-        ]
+        ],
+        "notice": {
+          "text": "Golem can only send keys after a one-time setup that asks for your password. After it, every app you run can read all keyboard and mouse input, including passwords.",
+          "link": "https://github.com/Aitemaa/Golem#linux-wayland--cachyos--niri"
+        }
       }
     }
   ]

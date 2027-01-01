@@ -66,6 +66,14 @@ pub struct WindowsSetup {
     pub quit: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tasks: Vec<Task>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notice: Option<Notice>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Notice {
+    pub text: String,
+    pub link: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -91,6 +99,8 @@ pub struct LinuxSetup {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub quit: Vec<String>,
     pub files: Vec<FileEntry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notice: Option<Notice>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -236,6 +246,7 @@ impl WindowsSetup {
         )?;
         check(is_file_name(&self.exe), "exe")?;
         validate_quit(&self.quit)?;
+        validate_notice(self.notice.as_ref())?;
         check(
             self.tasks
                 .iter()
@@ -254,6 +265,7 @@ impl LinuxSetup {
             "min_glibc",
         )?;
         validate_quit(&self.quit)?;
+        validate_notice(self.notice.as_ref())?;
         check(!self.files.is_empty(), "files")?;
         let mut targets = HashSet::new();
         for file in &self.files {
@@ -274,6 +286,13 @@ fn validate_quit(quit: &[String]) -> Result<(), String> {
     check(
         quit.first().is_none_or(|program| is_file_name(program)),
         "quit",
+    )
+}
+
+fn validate_notice(notice: Option<&Notice>) -> Result<(), String> {
+    check(
+        notice.is_none_or(|n| !n.text.is_empty() && n.link.starts_with("https://")),
+        "notice",
     )
 }
 

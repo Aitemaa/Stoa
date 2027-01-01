@@ -40,24 +40,28 @@ jobs:
         if: runner.os == 'Linux'
         run: shellcheck catalog/*.sh scripts/*.sh
 
-  stoactl-linux:
+  linux:
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release --locked -p stoactl
+      - run: cargo build --release --locked -p stoactl -p stoa-app
       - name: Check the size and the libraries it needs
         run: |
-          bin=target/release/stoactl
-          size=$(stat -c %s "$bin")
-          echo "stoactl is $size bytes"
-          if [ "$size" -gt $((3 * 1024 * 1024)) ]; then echo "::error::stoactl is over 3 MiB"; exit 1; fi
-          libs=$(objdump -p "$bin" | awk '/NEEDED/ {print $2}')
-          echo "$libs"
-          extra=$(echo "$libs" | grep -vE '^(libc\.so\.6|libgcc_s\.so\.1|libm\.so\.6|ld-linux-x86-64\.so\.2)$' || true)
-          if [ -n "$extra" ]; then echo "::error::Unexpected libraries: $extra"; exit 1; fi
+          check() {
+            bin=target/release/$1
+            size=$(stat -c %s "$bin")
+            echo "$1 is $size bytes"
+            if [ "$size" -gt $(($2 * 1024 * 1024)) ]; then echo "::error::$1 is over $2 MiB"; exit 1; fi
+            libs=$(objdump -p "$bin" | awk '/NEEDED/ {print $2}')
+            echo "$libs"
+            extra=$(echo "$libs" | grep -vE '^(libc\.so\.6|libgcc_s\.so\.1|libm\.so\.6|ld-linux-x86-64\.so\.2)$' || true)
+            if [ -n "$extra" ]; then echo "::error::Unexpected libraries: $extra"; exit 1; fi
+          }
+          check stoactl 3
+          check stoa 5
       - name: Install, update and remove every app
         run: |
           docker run --rm --tmpfs /small:size=6m \
@@ -68,25 +72,48 @@ jobs:
               apt-get install -y -qq --no-install-recommends curl ca-certificates jq libpangocairo-1.0-0 \
                 libwayland-cursor0 libxkbcommon0 libpulse0 > /dev/null
               /scripts/test-stoactl.sh /stoactl /small'
+      - name: Use the window
+        run: |
+          mkdir pictures
+          docker run --rm -v "$PWD/target/release/stoa:/stoa:ro" -v "$PWD/scripts:/scripts:ro" \
+            -v "$PWD/pictures:/pictures" debian:12 bash -c '
+              set -e
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends curl ca-certificates jq procps \
+                sway grim wtype > /dev/null
+              /scripts/test-stoa.sh /stoa /pictures'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: pictures-linux, path: pictures, if-no-files-found: ignore }
 
-  stoactl-windows:
+  windows:
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release --locked -p stoactl
+      - run: cargo build --release --locked -p stoactl -p stoa-app
       - name: Check the size and the libraries it needs
         shell: bash
         run: |
-          bin=target/release/stoactl.exe
-          size=$(stat -c %s "$bin")
-          echo "stoactl is $size bytes"
-          if [ "$size" -gt $((3 * 1024 * 1024)) ]; then echo "::error::stoactl is over 3 MiB"; exit 1; fi
-          if grep -qaiE 'vcruntime[0-9]+\.dll|msvcp[0-9]+\.dll' "$bin"; then
-            echo "::error::stoactl needs the Visual C++ runtime"; exit 1
-          fi
+          check() {
+            bin=target/release/$1.exe
+            size=$(stat -c %s "$bin")
+            echo "$1 is $size bytes"
+            if [ "$size" -gt $(($2 * 1024 * 1024)) ]; then echo "::error::$1 is over $2 MiB"; exit 1; fi
+            if grep -qaiE 'vcruntime[0-9]+\.dll|msvcp[0-9]+\.dll' "$bin"; then
+              echo "::error::$1 needs the Visual C++ runtime"; exit 1
+            fi
+          }
+          check stoactl 3
+          check stoa 5
+      - name: Use the window
+        run: ./scripts/test-stoa.ps1 ./target/release/stoa.exe ./pictures
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: pictures-windows, path: pictures, if-no-files-found: ignore }
       - name: Install, update and remove every app
         env:
           GH_TOKEN: ${{ github.token }}

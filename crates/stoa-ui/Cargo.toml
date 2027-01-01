@@ -1,0 +1,15 @@
+[package]
+name = "stoa-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+stoa-core.workspace = true
+stoa-engine.workspace = true
+ab_glyph.workspace = true
+serde_json.workspace = true
+tiny-skia.workspace = true

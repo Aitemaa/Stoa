@@ -22,7 +22,7 @@ pub fn to_plain_text(markdown: &str) -> String {
         let text = text
             .strip_prefix("* ")
             .map_or(text.to_string(), |t| format!("- {t}"));
-        let text = drop_credit(&unlink(&text))
+        let text = drop_commit_style(&drop_credit(&unlink(&text)))
             .replace(['`'], "")
             .replace("**", "");
         if !(text.is_empty() && lines.last().is_none_or(String::is_empty)) {
@@ -49,6 +49,24 @@ fn drop_credit(line: &str) -> String {
     }
 }
 
+fn drop_commit_style(line: &str) -> String {
+    const KINDS: [&str; 7] = ["feat", "fix", "perf", "docs", "chore", "refactor", "build"];
+    let Some((kind, text)) = line.strip_prefix("- ").and_then(|l| l.split_once(": ")) else {
+        return line.to_string();
+    };
+    let kind = kind.split('(').next().unwrap_or(kind);
+    if !KINDS.contains(&kind.trim_end_matches('!')) {
+        return line.to_string();
+    }
+    let text = match text.rsplit_once(" (v") {
+        Some((text, version)) if version.ends_with(')') => text,
+        _ => text,
+    };
+    let mut letters = text.chars();
+    let first = letters.next().map(|c| c.to_uppercase().to_string());
+    format!("- {}{}", first.unwrap_or_default(), letters.as_str())
+}
+
 fn unlink(line: &str) -> String {
     let mut out = String::new();
     let mut rest = line;
@@ -73,7 +91,7 @@ mod tests {
     #[test]
     fn cleans_generated_notes() {
         let notes = "## What's Changed\r\n* fix: quit on Windows (v0.3.1) by @Aitemaa in https://github.com/Aitemaa/Golem/pull/2\r\n\r\n## New Contributors\r\n* @Aitemaa made their first contribution\r\n\r\n**Full Changelog**: https://github.com/x";
-        assert_eq!(to_plain_text(notes), "- fix: quit on Windows (v0.3.1)");
+        assert_eq!(to_plain_text(notes), "- Quit on Windows");
     }
 
     #[test]
@@ -86,6 +104,15 @@ mod tests {
         assert_eq!(
             to_plain_text("See the [notes](https://a.b/c) here [now]."),
             "See the notes here [now]."
+        );
+    }
+
+    #[test]
+    fn only_commit_prefixes_are_dropped() {
+        let notes = "- feat(ui)!: add a menu\n- Note: this stays (v2)";
+        assert_eq!(
+            to_plain_text(notes),
+            "- Add a menu\n- Note: this stays (v2)"
         );
     }
 

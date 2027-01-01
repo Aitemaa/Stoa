@@ -4,7 +4,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use stoa_core::AppState;
+use stoa_core::{AppState, ago};
 use stoa_engine::{
     Engine, Installation, OldApp, Step,
     catalog::{App, Task},
@@ -89,16 +89,6 @@ pub fn last_check(engine: &Engine) -> String {
         .map_or("never".into(), |then| ago(now.saturating_sub(then)))
 }
 
-fn ago(seconds: u64) -> String {
-    let (n, unit) = match seconds {
-        0..60 => return "just now".into(),
-        60..3600 => (seconds / 60, "minute"),
-        3600..86400 => (seconds / 3600, "hour"),
-        _ => (seconds / 86400, "day"),
-    };
-    format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" })
-}
-
 pub fn ask(question: &str) -> Option<bool> {
     if !io::stdin().is_terminal() {
         return None;
@@ -145,18 +135,5 @@ impl Progress {
             eprint!("\r{}\r", " ".repeat(self.shown.chars().count()));
             self.shown.clear();
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::ago;
-
-    #[test]
-    fn times() {
-        assert_eq!(ago(5), "just now");
-        assert_eq!(ago(61), "1 minute ago");
-        assert_eq!(ago(7300), "2 hours ago");
-        assert_eq!(ago(200_000), "2 days ago");
     }
 }
