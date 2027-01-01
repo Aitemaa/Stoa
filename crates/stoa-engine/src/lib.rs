@@ -12,11 +12,12 @@ mod platform;
 mod process;
 mod store;
 
-pub use engine::{Engine, Installation, Job, Outcome, Removed, Step};
+pub use engine::{Engine, Installation, Job, Outcome, Removed, Step, now};
 pub use error::Error;
 pub use fetch::Fetch;
 pub use legacy::OldApp;
 pub use paths::Paths;
-pub use store::Lock;
+pub use platform::{choices, download_size, notice};
+pub use store::{Lock, Settings};
 
 pub type Result<T> = std::result::Result<T, Error>;

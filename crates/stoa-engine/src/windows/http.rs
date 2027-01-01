@@ -25,17 +25,8 @@ impl Fetch for WinHttp {
             .strip_prefix("https://")
             .and_then(|rest| rest.split_once('/'))
             .ok_or_else(|| Error::Failed(format!("{url} is not an https address.")))?;
-        let session = open_session()?;
-        let host = wide(host);
-        let connection =
-            Handle::new(unsafe { WinHttpConnect(session.0, host.as_ptr(), HTTPS, 0) })?;
-        let request = open_request(&connection, &format!("/{path}"))?;
-        check(unsafe { WinHttpSendRequest(request.0, ptr::null(), 0, ptr::null(), 0, 0, 0) })?;
-        check(unsafe { WinHttpReceiveResponse(request.0, ptr::null_mut()) })?;
-        match status(&request)? {
-            200 => copy(Body(&request), max, out, cancel),
-            code => Err(Error::Network(format!("it answered with an error, {code}"))),
-        }
+        let (host, path) = (wide(host), format!("/{path}"));
+        copy(move || Body::open(&host, &path), max, out, cancel)
     }
 }
 
@@ -134,14 +125,43 @@ fn status(request: &Handle) -> Result<u32> {
     Ok(code)
 }
 
-struct Body<'a>(&'a Handle);
+struct Body {
+    request: Handle,
+    _connection: Handle,
+    _session: Handle,
+}
 
-impl Read for Body<'_> {
+impl Body {
+    fn open(host: &[u16], path: &str) -> Result<Self> {
+        let session = open_session()?;
+        let connection =
+            Handle::new(unsafe { WinHttpConnect(session.0, host.as_ptr(), HTTPS, 0) })?;
+        let request = open_request(&connection, path)?;
+        check(unsafe { WinHttpSendRequest(request.0, ptr::null(), 0, ptr::null(), 0, 0, 0) })?;
+        check(unsafe { WinHttpReceiveResponse(request.0, ptr::null_mut()) })?;
+        match status(&request)? {
+            200 => Ok(Self {
+                request,
+                _connection: connection,
+                _session: session,
+            }),
+            code => Err(Error::Network(format!("it answered with an error, {code}"))),
+        }
+    }
+}
+
+impl Read for Body {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         let mut read = 0;
         let wanted = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
-        let ok =
-            unsafe { WinHttpReadData(self.0.0, buffer.as_mut_ptr().cast(), wanted, &mut read) };
+        let ok = unsafe {
+            WinHttpReadData(
+                self.request.0,
+                buffer.as_mut_ptr().cast(),
+                wanted,
+                &mut read,
+            )
+        };
         if ok == 0 {
             return Err(io::Error::other(reason(unsafe { GetLastError() })));
         }

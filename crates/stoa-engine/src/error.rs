@@ -1,4 +1,7 @@
-use std::{fmt, io, path::Path};
+use std::{
+    fmt, io,
+    path::{Path, PathBuf},
+};
 
 use crate::catalog::CatalogError;
 
@@ -13,6 +16,7 @@ pub enum Error {
     NotOurs(String),
     Cancelled,
     Failed(String),
+    Installer { why: String, log: PathBuf },
 }
 
 impl Error {
@@ -33,6 +37,7 @@ impl fmt::Display for Error {
             Self::CannotClose(name) => write!(f, "{name} is open. Close it and try again."),
             Self::NotInstalled(name) => write!(f, "{name} is not installed."),
             Self::NotOurs(why) | Self::Failed(why) => f.write_str(why),
+            Self::Installer { why, log } => write!(f, "{why} Its log is at {}.", log.display()),
             Self::Cancelled => f.write_str("Cancelled. Nothing was changed."),
         }
     }

@@ -18,7 +18,7 @@ use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
 
 use crate::{
     Error, Fetch, Job, OldApp, Outcome, Paths, Result, Step,
-    catalog::{App, Task, Windows},
+    catalog::{App, Notice, Task, Windows},
     download::{DownloadFolder, download, hex, mismatch},
     engine::now,
     process::{POLL, quit},
@@ -80,6 +80,18 @@ pub fn open(program: &Path) -> Result<()> {
     process::start(program, "").map(drop)
 }
 
+pub fn show(target: &OsStr) -> Result<()> {
+    process::start(Path::new(target), "").map(drop)
+}
+
+pub fn notice(app: &App) -> Option<&Notice> {
+    app.windows.as_ref()?.setup.notice.as_ref()
+}
+
+pub fn download_size(app: &App) -> Option<u64> {
+    Some(app.windows.as_ref()?.download.size)
+}
+
 pub fn install(paths: &Paths, fetch: &dyn Fetch, app: &App, job: &mut Job) -> Result<Outcome> {
     let windows = app
         .windows
@@ -138,11 +150,11 @@ pub fn uninstall(paths: &Paths, app: &App, job: &mut Job) -> Result<Vec<PathBuf>
         }
         thread::sleep(POLL);
     }
-    Err(Error::Failed(format!(
-        "The uninstaller of {} didn't finish (code {code}). Its log is at {}.",
-        app.name,
-        log.display()
-    )))
+    let why = format!(
+        "The uninstaller of {} didn't finish (code {code}).",
+        app.name
+    );
+    Err(Error::Installer { why, log })
 }
 
 pub fn remove_old(_: &Paths, old: &OldApp) -> Result<()> {
@@ -175,20 +187,16 @@ fn run_setup(
     }
     let code = process::run(setup, &arguments)?;
     if code != 0 {
-        return Err(Error::Failed(format!(
-            "The installer of {} stopped with code {code}. Its log is at {}.",
-            app.name,
-            log.display()
-        )));
+        let why = format!("The installer of {} stopped with code {code}.", app.name);
+        return Err(Error::Installer { why, log });
     }
     let after = Entry::read(&windows.setup.app_id, scope);
     if after.is_none_or(|entry| entry.version != app.version) {
-        return Err(Error::Failed(format!(
-            "The installer of {} finished, but Windows doesn't show version {}. Its log is at {}.",
-            app.name,
-            app.version,
-            log.display()
-        )));
+        let why = format!(
+            "The installer of {} finished, but Windows doesn't show version {}.",
+            app.name, app.version
+        );
+        return Err(Error::Installer { why, log });
     }
     Ok(())
 }

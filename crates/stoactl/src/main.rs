@@ -179,7 +179,7 @@ fn install(
             ui::version(&found)
         )));
     }
-    let choices = choose(engine, app, found.installed.is_none(), wanted)?;
+    let choices = choose(app, found.installed.is_none(), wanted)?;
     let question = match found.state {
         AppState::NotInstalled => format!("Install {} {}?", app.name, app.version),
         _ => format!(
@@ -190,16 +190,19 @@ fn install(
         ),
     };
     confirm(&question, consent)?;
-    change(engine, &lock, app, choices.as_deref(), consent)
+    change(engine, &lock, app, choices.as_deref(), consent)?;
+    if let Some(notice) = stoa_engine::notice(app).filter(|_| found.installed.is_none()) {
+        println!("\n{}\n{}", notice.text, notice.link);
+    }
+    Ok(())
 }
 
-fn choose(
-    engine: &Engine,
-    app: &App,
-    is_new: bool,
-    wanted: Option<&str>,
-) -> Result<Option<Vec<String>>, Failure> {
-    let offered = if is_new { engine.choices(app) } else { &[] };
+fn choose(app: &App, is_new: bool, wanted: Option<&str>) -> Result<Option<Vec<String>>, Failure> {
+    let offered = if is_new {
+        stoa_engine::choices(app)
+    } else {
+        &[]
+    };
     let Some(wanted) = wanted else {
         ui::choices(app, offered);
         return Ok(None);

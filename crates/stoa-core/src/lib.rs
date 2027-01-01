@@ -1,8 +1,12 @@
 mod state;
+mod text;
+mod theme;
 
 use std::{fmt, str::FromStr};
 
 pub use state::{AppState, Installed, Owner};
+pub use text::{ago, date, size};
+pub use theme::{Palette, Rgba, ThemeMode};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Version {
