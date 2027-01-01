@@ -1,6 +1,6 @@
 use std::{collections::HashSet, path::PathBuf};
 
-use stoa_core::ThemeMode;
+use stoa_core::{AppState, ThemeMode};
 use stoa_engine::{Error, OldApp, Removed, Step};
 use stoa_ui::{
     Action, Activity, Assets, Command, Dialog, Event, Key, Kind, Look, Purpose, Screen, Target, Ui,
@@ -200,6 +200,63 @@ fn files_kept_after_uninstalling_are_named() {
     })));
     let text = &ui.banner.as_ref().unwrap().text;
     assert!(text.contains("/a/klio.desktop and 1 more"), "{text}");
+}
+
+#[test]
+fn stoa_updates_itself_last_and_then_restarts() {
+    let own = Action::Update("stoa".into());
+    let mut ui = view("own-update");
+    assert_eq!(looks_at(&click(&mut ui, &own), Purpose::Update), ["stoa"]);
+    press(&mut ui, &[Key::Update]);
+    let rhea = vec![look("rhea", false, true)];
+    answer(&mut ui, Purpose::Update, rhea);
+    answer(&mut ui, Purpose::Update, vec![look("stoa", false, true)]);
+    assert!(
+        ui.hits
+            .iter()
+            .any(|h| h.action == Action::Skip("stoa".into()))
+    );
+    answer(&mut ui, Purpose::Update, vec![look("iris", false, true)]);
+    let queue: Vec<&str> = ui.queue.iter().map(|w| w.app.id.as_str()).collect();
+    assert_eq!(queue, ["iris", "stoa"]);
+
+    ui.handle(Event::Finished(Ok(Removed::default())));
+    ui.handle(Event::Finished(Ok(Removed::default())));
+    ui.out.clear();
+    assert!(answer(&mut ui, Purpose::Update, vec![look("iris", false, true)]).is_empty());
+    assert!(ui.queue.is_empty());
+    ui.handle(Event::Finished(Ok(Removed::default())));
+    assert!(matches!(&ui.out[..], [Command::Restart(version)] if version == "99.0.0"));
+}
+
+#[test]
+fn a_failed_own_update_can_be_tried_again() {
+    let mut ui = view("own-update");
+    answer(&mut ui, Purpose::Update, vec![look("stoa", false, true)]);
+    assert!(matches!(
+        click(&mut ui, &Action::Cancel)[..],
+        [Command::Cancel]
+    ));
+    ui.handle(Event::Finished(Err(Error::Network("gone".into()))));
+    draw(&mut ui, WIDE);
+    let again = click(&mut ui, &Action::Update("stoa".into()));
+    assert_eq!(looks_at(&again, Purpose::Update), ["stoa"]);
+}
+
+#[test]
+fn a_copy_that_cannot_update_itself_says_where_to_get_the_new_one() {
+    for (state, can_download) in [
+        (AppState::InstalledElsewhere, true),
+        (AppState::ManagedByPacman, false),
+    ] {
+        let mut ui = view("own-update");
+        ui.own.as_mut().unwrap().found.state = state;
+        draw(&mut ui, WIDE);
+        let update = Action::Update("stoa".into());
+        assert!(ui.hits.iter().all(|h| h.action != update));
+        let link = ui.hits.iter().any(|h| matches!(h.action, Action::Link(_)));
+        assert_eq!(link, can_download);
+    }
 }
 
 #[test]

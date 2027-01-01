@@ -27,7 +27,8 @@ For the command line, use stoactl.";
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
-        None => platform::run(theme::detect()).inspect_err(|e| platform::report(e)),
+        None => open(None),
+        Some("--updated") => open(args.get(1).map(String::as_str)),
         Some("--version" | "-V") => {
             println!("stoa {}", env!("CARGO_PKG_VERSION"));
             Ok(())
@@ -50,6 +51,10 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn open(updated: Option<&str>) -> Result<(), String> {
+    platform::run(theme::detect(), updated).inspect_err(|e| platform::report(e))
 }
 
 fn screenshot(args: &[String]) -> Result<(), String> {

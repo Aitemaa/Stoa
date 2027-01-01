@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Stoa Hub
+GenericName=App Hub
+Comment=Install, update and open the apps of the suite
+Exec=stoa
+Icon=stoa
+Terminal=false
+Categories=System;PackageManager;
+Keywords=Klio;Argus;Rhea;Enki;Lyra;Iris;Golem;
+StartupNotify=false
+StartupWMClass=stoa

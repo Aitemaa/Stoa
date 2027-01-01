@@ -12,6 +12,9 @@ description = "Stoa Hub: installs, updates, opens and removes the apps of the su
 name = "stoa"
 path = "src/main.rs"
 
+[features]
+test-catalog = ["stoa-engine/test-catalog"]
+
 [dependencies]
 stoa-core.workspace = true
 stoa-engine.workspace = true

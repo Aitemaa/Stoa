@@ -7,6 +7,10 @@ publish.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# Reads the catalog and the downloads from a folder. Never part of a release.
+test-catalog = []
+
 [dependencies]
 stoa-core.workspace = true
 flate2.workspace = true

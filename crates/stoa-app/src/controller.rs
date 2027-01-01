@@ -76,7 +76,7 @@ impl Controller {
 
     pub fn run(&mut self, command: Command) {
         match command {
-            Command::Close => {}
+            Command::Close | Command::Restart(_) => {}
             Command::Cancel => self.cancel.store(true, Ordering::Relaxed),
             Command::Start(work) => self.start_job(*work),
             Command::Check => {
@@ -110,11 +110,12 @@ impl Controller {
         }
     }
 
-    pub fn finish(self) {
+    pub fn finish(self) -> Arc<Engine> {
         self.cancel.store(true, Ordering::Relaxed);
         for work in self.unfinished {
             let _ = work.join();
         }
+        self.engine
     }
 
     fn spawn(&self, work: impl FnOnce(&Engine, &Sink) + Send + 'static) -> JoinHandle<()> {
@@ -219,15 +220,18 @@ pub fn local(engine: &Engine) -> (Local, Option<Error>) {
             .collect()
     });
     let mut rows = Vec::new();
+    let mut own = None;
     let mut problem = None;
     for (app, found) in apps.into_iter().zip(found) {
         match found {
+            Ok(found) if app.is_own() => own = Some(Box::new(Row { app, found })),
             Ok(found) => rows.push(Row { app, found }),
             Err(e) => problem = Some(e),
         }
     }
     let local = Local {
         rows,
+        own,
         old: engine.old_apps(),
         last_check: engine.last_check(),
         auto_check: engine.settings().auto_check,

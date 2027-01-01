@@ -27,6 +27,12 @@ impl DownloadFolder {
         Ok(Self(folder))
     }
 
+    /// Leaves the files for the program that was started from them. The next download removes them.
+    #[cfg(windows)]
+    pub fn keep(self) {
+        std::mem::forget(self);
+    }
+
     pub fn path(&self) -> &Path {
         &self.0
     }

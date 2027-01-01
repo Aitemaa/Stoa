@@ -27,7 +27,7 @@ usage: stoactl <command>
   --choices <a,b|none>     what the installer sets up, on a first install on Windows
   --version, --help
 
-apps: klio argus rhea enki lyra iris golem";
+apps: klio argus rhea enki lyra iris golem stoa";
 
 enum Failure {
     Engine(Error),
@@ -148,8 +148,18 @@ fn check(engine: &Engine) -> Result<(), Failure> {
     let mut updates = 0;
     for app in &catalog.apps {
         let found = engine.inspect(app)?;
-        if found.state == AppState::UpdateAvailable {
-            println!("{} {} → {}", app.name, ui::version(&found), app.version);
+        let installed = found.installed.and_then(|i| i.version);
+        if installed.is_some() && installed < app.version.parse().ok() {
+            let note = match found.state {
+                AppState::UpdateAvailable => String::new(),
+                other => format!(" ({})", other.label()),
+            };
+            println!(
+                "{} {} → {}{note}",
+                app.name,
+                ui::version(&found),
+                app.version
+            );
             updates += 1;
         }
     }
@@ -271,6 +281,7 @@ fn update_all(engine: &Engine, consent: Consent) -> Result<(), Failure> {
             updates.push(app);
         }
     }
+    updates.sort_by_key(|app| app.is_own());
     if updates.is_empty() {
         return Err(Failure::NothingToDo("Everything is up to date.".into()));
     }
@@ -320,6 +331,10 @@ fn change(
     );
     progress.clear();
     let outcome = result?;
+    if outcome.is_finishing {
+        println!("{} {} is being installed.", app.name, app.version);
+        return Ok(());
+    }
     let reopened = if outcome.reopened {
         " and opened again"
     } else {

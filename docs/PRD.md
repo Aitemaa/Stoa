@@ -112,7 +112,12 @@ Description, what it replaces, installed and latest version, download size, plai
 
 ### 5.6 Self-update
 
-Stoa is an entry in the same catalog and goes through the same checks. It never updates itself while another app is being changed. If pacman owns it, it only reports the new version.
+Stoa is the last entry, **S**, in the same catalog and goes through the same checks.
+
+- A new version shows above the list with **Update Stoa**. It is not part of **Update all**.
+- It never updates itself while another app is being changed. In a queue it always comes last, because Stoa restarts afterwards.
+- After the update Stoa opens again and says which version it is now. If the update failed, the old version opens and says so.
+- If pacman owns it, it only reports the new version. A copy that was only unpacked, such as the Windows zip, links to the download.
 
 ### 5.7 Old `Ka*` versions
 
@@ -253,7 +258,7 @@ Keys:
 - Both are real keys from M0. There is no separate test key in a shipped build.
 - Backup public key, created 2026-12-31: `RWSUeSrHogD+KlAXzuvWiTL30uFywGq/XFGgE0iUyQYMGPTTXuEJuiAu`. The main key is created with the repo.
 - Before v0.1, the backup moves to two places away from GitHub: a password manager and an offline USB drive. Its password is stored apart from the USB drive.
-- The backup must sign a test file that Stoa accepts before v0.1 ships.
+- The backup must sign a test file that Stoa accepts before v0.1 ships. `scripts/test-key.sh <key file>` checks that, and should be run on the copy on the USB drive.
 - If the backup is lost before v0.1, make a new one. After v0.1, installed copies cannot learn a new backup unless the main key still works.
 
 Rules:
@@ -298,13 +303,15 @@ If `curl` is missing on Linux, Stoa says so. The catalog and every download are 
 - **Install:** `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=<file>` with `/CURRENTUSER`, or `/ALLUSERS` when that is how the app was installed. Add `/TASKS` on first install only, so updates keep earlier choices. Add `/NOCLOSEAPPLICATIONS`, because otherwise a silent installer closes open apps without asking.
 - **Close before updating:** use the app's quit command. Iris and Enki have none, so ask the user to close them. The same goes for versions with a former name.
 - **Confirm:** success means exit code 0 **and** the registry shows the expected version.
-- **Self-update:** start Stoa's own installer, exit, and let the installer reopen Stoa.
+- **Self-update:** start Stoa's own installer, exit, and let the installer reopen Stoa. The installer waits up to 30 seconds until both programs have ended. It reopens Stoa even when it fails.
+- **Uninstalling Stoa itself** is left to the Windows settings, because a running program can't remove itself.
 
 ### 8.3 Linux backend
 
 - **Find:** Stoa's own record first, then `~/.local/bin`, then `PATH`. If `pacman -Qo` reports an owner, the app is open-only.
 - **Version of apps Stoa did not install:** run `<app> --version` with a 2-second limit, only when `version_probe` is true. It must be false for Lyra, because versions before 0.1.6 open the app instead of printing a version.
-- **Install:** check `min_glibc`, unpack to a staging folder on the same disk, then rename files into place. If any step fails, put the previous files back.
+- **Install:** check `min_glibc`, unpack to a staging folder on the same disk, then rename files into place. A program is never missing in between. If any step fails, put the previous files back.
+- **Self-update:** replace the files while Stoa runs, then start the new program in its place.
 - **Desktop entries:** rewrite `Exec=` to the full path, so menus work even when `~/.local/bin` is not on `PATH`.
 - **Close before updating:** use the app's quit command and wait. Iris, Enki and Argus have none on Linux, so ask the user to close them if they are open.
 
@@ -333,7 +340,7 @@ The cached catalog's signature is checked every time it is loaded. Without a net
 ## 10. Packaging & Distribution
 
 - **Windows:** `stoa-<ver>-windows-x64-setup.exe` (per user, no admin prompt, new permanent `AppId`), plus zip and `SHA256SUMS.txt`. The zip version reports updates but does not update itself.
-- **Linux:** `stoa-<ver>-linux-x64.tar.gz` built on Ubuntu 22.04 (glibc 2.35), with `install.sh`, desktop entry, Niri rules and a `PKGBUILD` that depends on `curl`.
+- **Linux:** `stoa-<ver>-linux-x64.tar.gz` built on Ubuntu 22.04 (glibc 2.35), with `install.sh`, desktop entry and Niri rules. The repo has a `PKGBUILD` that depends on `curl`.
 - **License:** MIT. Lyra Audio is GPL-3.0, so its page shows the license and links to its source.
 - The Stoa repo has to be **public** before the first release so users can reach the catalog and downloads.
 - Each app's README gets a "Get the whole suite with Stoa Hub" link at launch.

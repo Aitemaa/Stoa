@@ -7,6 +7,9 @@ publish.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+test-catalog = ["stoa-engine/test-catalog"]
+
 [dependencies]
 stoa-core.workspace = true
 stoa-engine.workspace = true

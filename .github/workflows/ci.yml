@@ -38,7 +38,13 @@ jobs:
           echo "OK: $(echo "$tree" | sort -u | wc -l) crates, all pure Rust"
       - name: Check the scripts
         if: runner.os == 'Linux'
-        run: shellcheck catalog/*.sh scripts/*.sh
+        run: shellcheck -x catalog/*.sh scripts/*.sh packaging/linux/*.sh
+      - name: Check the licenses and the package version
+        if: runner.os == 'Linux'
+        run: |
+          scripts/licenses.py --check
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          grep -qx "pkgver=$version" packaging/arch/PKGBUILD || { echo "::error::PKGBUILD is not at $version"; exit 1; }
 
   linux:
     runs-on: ubuntu-22.04
@@ -119,3 +125,58 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./scripts/test-stoactl.ps1 ./target/release/stoactl.exe
+
+  update-linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build an old and a new Stoa
+        run: |
+          scripts/build-update-test.sh work
+          packaging/linux/package.sh work/old work/packed
+          packaging/linux/package.sh work/new work/catalog
+          cargo run -q -p stoa-catalog --example test-catalog -- work/catalog
+      - name: Let Stoa update itself
+        run: |
+          mkdir -m 777 pictures
+          chmod -R a+rwX work
+          docker run --rm -v "$PWD/work:/work" -v "$PWD/scripts:/scripts:ro" -v "$PWD/pictures:/pictures" debian:12 bash -c '
+              set -e
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends curl ca-certificates jq procps \
+                sway grim wtype > /dev/null
+              useradd -m user
+              su user -c "/scripts/test-update.sh /work/packed/stoa-*.tar.gz /work/catalog /pictures"'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: pictures-update-linux, path: pictures, if-no-files-found: ignore }
+
+  update-windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build an old and a new Stoa
+        shell: bash
+        env: { EXE: .exe }
+        run: scripts/build-update-test.sh work
+      - name: Pack both
+        run: |
+          ./packaging/windows/package.ps1 work/old work/packed
+          ./packaging/windows/package.ps1 work/new work/catalog
+          cargo run -q -p stoa-catalog --example test-catalog -- work/catalog
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Let Stoa update itself
+        run: ./scripts/test-update.ps1 work/packed work/catalog pictures
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: pictures-update-windows, path: pictures, if-no-files-found: ignore }
+      - name: Show the installer logs
+        if: failure()
+        run: Get-ChildItem "$env:LOCALAPPDATA/stoa/logs" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "== $_"; Get-Content $_ }

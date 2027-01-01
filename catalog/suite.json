@@ -408,6 +408,57 @@
           "link": "https://github.com/Aitemaa/Golem#linux-wayland--cachyos--niri"
         }
       }
+    },
+    {
+      "id": "stoa",
+      "name": "Stoa Hub",
+      "letter": 12,
+      "summary": "One window for the whole suite",
+      "replaces": "",
+      "license": "MIT",
+      "repo": "https://github.com/Aitemaa/Stoa",
+      "version_probe": true,
+      "windows": {
+        "app_id": "{E1C2B93C-BF8C-4BE5-9AF9-182BB1A4B54D}",
+        "exe": "stoa.exe",
+        "tasks": [
+          {
+            "id": "desktopicon",
+            "label": "Create a desktop shortcut",
+            "default": false
+          },
+          {
+            "id": "addtopath",
+            "label": "Add the stoactl command to PATH",
+            "default": true
+          }
+        ]
+      },
+      "linux": {
+        "min_glibc": "2.35",
+        "files": [
+          {
+            "from": "stoa",
+            "to": "bin/stoa",
+            "mode": "755"
+          },
+          {
+            "from": "stoactl",
+            "to": "bin/stoactl",
+            "mode": "755"
+          },
+          {
+            "from": "packaging/linux/stoa.desktop",
+            "to": "share/applications/stoa.desktop",
+            "mode": "644"
+          },
+          {
+            "from": "assets/icon.svg",
+            "to": "share/icons/hicolor/scalable/apps/stoa.svg",
+            "mode": "644"
+          }
+        ]
+      }
     }
   ]
 }
