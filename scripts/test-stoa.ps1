@@ -40,6 +40,7 @@ function Send-Keys([string[]]$Names) {
 }
 
 function Save-Picture([string]$Name) {
+    if (-not [Native]::IsWindowVisible($window)) { return }
     Start-Sleep -Milliseconds 400
     $area = New-Object Area
     [Native]::GetWindowRect($window, [ref]$area) | Out-Null
@@ -63,7 +64,7 @@ $process = Start-Process $Stoa -PassThru
 $null = $process.Handle
 $window = [IntPtr]::Zero
 Wait-For 'the window' {
-    $script:window = [Native]::FindWindowW('StoaHubWindow', $null)
+    $script:window = [Native]::FindWindowW('StoaHubWindow', [NullString]::Value)
     $window -ne [IntPtr]::Zero -and [Native]::IsWindowVisible($window)
 }
 Write-Host "shown after about $($clock.ElapsedMilliseconds) ms"

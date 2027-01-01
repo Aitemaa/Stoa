@@ -47,7 +47,7 @@ impl Fetch for Curl {
         let copied = child
             .stdout
             .take()
-            .map_or(Ok(()), |from| copy(from, max, out, cancel));
+            .map_or(Ok(()), |from| copy(move || Ok(from), max, out, cancel));
         if copied.is_err() {
             let _ = child.kill();
         }

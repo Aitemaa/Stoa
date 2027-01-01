@@ -74,7 +74,7 @@ jobs:
               /scripts/test-stoactl.sh /stoactl /small'
       - name: Use the window
         run: |
-          mkdir pictures
+          mkdir -m 777 pictures
           docker run --rm -v "$PWD/target/release/stoa:/stoa:ro" -v "$PWD/scripts:/scripts:ro" \
             -v "$PWD/pictures:/pictures" debian:12 bash -c '
               set -e
@@ -82,7 +82,8 @@ jobs:
               apt-get update -qq
               apt-get install -y -qq --no-install-recommends curl ca-certificates jq procps \
                 sway grim wtype > /dev/null
-              /scripts/test-stoa.sh /stoa /pictures'
+              useradd -m user
+              su user -c "/scripts/test-stoa.sh /stoa /pictures"'
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: pictures-linux, path: pictures, if-no-files-found: ignore }

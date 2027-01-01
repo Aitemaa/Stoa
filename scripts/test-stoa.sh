@@ -80,9 +80,9 @@ echo "Enter opens it, and U updates it after asking"
 keys Return
 wait_for "Klio to open" klio_runs
 latest="$(jq -r .apps.klio.version "$record")"
-jq '.apps.klio.version = "0.0.1"' "$record" > "$record.new"
-mv "$record.new" "$record"
-wtype -M ctrl -k r -m ctrl
+sed -i "s/\"version\": *\"$latest\"/\"version\": \"0.0.1\"/" "$record"
+klio_is 0.0.1 || die "the record was not changed"
+wtype -s 30 -M ctrl -k r -m ctrl -s 60
 sleep 2
 picture 3-update
 keys u
