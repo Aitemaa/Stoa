@@ -8,7 +8,7 @@ use std::{
     env,
     ffi::OsStr,
     fs,
-    os::unix::fs::PermissionsExt,
+    os::unix::{fs::PermissionsExt, process::CommandExt},
     path::{Path, PathBuf},
     process::Command,
     sync::atomic::Ordering,
@@ -78,6 +78,32 @@ pub fn find(paths: &Paths, app: &App) -> Result<Option<(Installed, PathBuf)>> {
     Ok(Some((installed, path)))
 }
 
+pub fn own_owner(paths: &Paths, app: &App, program: &Path) -> Result<Owner> {
+    let folder = paths.bin.canonicalize().ok();
+    if folder.is_some() && program.parent() == folder.as_deref() {
+        return Ok(match record(paths, app)? {
+            Some(_) => Owner::Stoa,
+            None => Owner::ByHand,
+        });
+    }
+    Ok(pacman_version(program).map_or(Owner::Elsewhere, |_| Owner::Pacman))
+}
+
+pub fn update_own(
+    paths: &Paths,
+    fetch: &dyn Fetch,
+    app: &App,
+    job: &mut Job,
+    _: &Path,
+) -> Result<Outcome> {
+    install(paths, fetch, app, job)
+}
+
+pub fn start_updated(program: &Path, version: &str) -> Result<()> {
+    let e = Command::new(program).args(["--updated", version]).exec();
+    Err(Error::io("start", program, &e))
+}
+
 pub fn is_running(paths: &Paths, app: &App) -> bool {
     !process::running(&program(paths, app)).is_empty()
 }
@@ -132,7 +158,10 @@ pub fn install(paths: &Paths, fetch: &dyn Fetch, app: &App, job: &mut Job) -> Re
     refresh_menus(paths);
     let reopened = before.is_some_and(|b| process::reopen(&program(paths, app), &b).is_ok());
     result?;
-    Ok(Outcome { reopened })
+    Ok(Outcome {
+        reopened,
+        is_finishing: false,
+    })
 }
 
 pub fn uninstall(paths: &Paths, app: &App, job: &mut Job) -> Result<Vec<PathBuf>> {
@@ -206,7 +235,7 @@ fn stage(paths: &Paths, app: &App, linux: &Linux, tarball: fs::File) -> Result<f
 }
 
 fn check_can_close(paths: &Paths, app: &App, job: &Job) -> Result<()> {
-    if !is_running(paths, app) {
+    if app.is_own() || !is_running(paths, app) {
         return Ok(());
     }
     if !can_close(paths, app) {
@@ -222,7 +251,7 @@ fn close(paths: &Paths, app: &App, job: &mut Job) -> Result<Option<process::Runn
     check_can_close(paths, app, job)?;
     let program = program(paths, app);
     let mut running = process::running(&program);
-    if running.is_empty() {
+    if app.is_own() || running.is_empty() {
         return Ok(None);
     }
     (job.progress)(Step::Closing);

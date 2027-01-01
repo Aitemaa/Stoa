@@ -85,7 +85,7 @@ pub fn report(why: &str) {
     unsafe { MessageBoxW(null_mut(), why.as_ptr(), w!("Stoa Hub"), MB_ICONERROR) };
 }
 
-pub fn run(mode: ThemeMode) -> Result<(), String> {
+pub fn run(mode: ThemeMode, updated: Option<&str>) -> Result<(), String> {
     if !is_only_one() {
         return Ok(());
     }
@@ -100,7 +100,7 @@ pub fn run(mode: ThemeMode) -> Result<(), String> {
             }
         })
     };
-    let app = App::start(mode, wake)?;
+    let app = App::start(mode, updated, wake)?;
     let window = Box::into_raw(Box::new(Window {
         handle: null_mut(),
         app,
@@ -124,9 +124,8 @@ pub fn run(mode: ThemeMode) -> Result<(), String> {
             DispatchMessageW(&raw const message);
         }
         wake_handle.store(0, Ordering::Release);
-        Box::from_raw(window).app.finish();
+        Box::from_raw(window).app.finish()
     }
-    Ok(())
 }
 
 fn is_only_one() -> bool {

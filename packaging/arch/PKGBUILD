@@ -1,0 +1,28 @@
+# Maintainer: Ignatius Karel <https://github.com/Aitemaa/Stoa>
+pkgname=stoa
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Stoa Hub: installs, updates and opens the apps of the KARELIGNATIUS suite"
+arch=('x86_64')
+url="https://github.com/Aitemaa/Stoa"
+license=('MIT')
+depends=('glibc' 'gcc-libs' 'curl')
+makedepends=('rust')
+optdepends=('xdg-utils: open links and logs')
+source=()
+
+build() {
+    cd "$startdir/../.."
+    cargo build --release --locked -p stoa-app -p stoactl
+}
+
+package() {
+    cd "$startdir/../.."
+    install -Dm755 target/release/stoa "$pkgdir/usr/bin/stoa"
+    install -Dm755 target/release/stoactl "$pkgdir/usr/bin/stoactl"
+    install -Dm644 packaging/linux/stoa.desktop "$pkgdir/usr/share/applications/stoa.desktop"
+    install -Dm644 assets/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/stoa.svg"
+    install -Dm644 packaging/niri/stoa.kdl "$pkgdir/usr/share/doc/stoa/niri-stoa.kdl"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/stoa/LICENSE"
+    install -Dm644 THIRD-PARTY-LICENSES.txt "$pkgdir/usr/share/licenses/stoa/THIRD-PARTY-LICENSES.txt"
+}

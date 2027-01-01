@@ -11,6 +11,8 @@ mod paths;
 mod platform;
 mod process;
 mod store;
+#[cfg(feature = "test-catalog")]
+mod test_catalog;
 
 pub use engine::{Engine, Installation, Job, Outcome, Removed, Step, now};
 pub use error::Error;

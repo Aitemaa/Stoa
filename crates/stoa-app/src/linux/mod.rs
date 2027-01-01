@@ -72,11 +72,12 @@ struct Window {
 
 pub fn report(_: &str) {}
 
-pub fn run(theme: ThemeMode) -> Result<(), String> {
+pub fn run(theme: ThemeMode, updated: Option<&str>) -> Result<(), String> {
     let (woken, waker) =
         pipe_with(PipeFlags::CLOEXEC | PipeFlags::NONBLOCK).map_err(|e| format!("pipe: {e}"))?;
     let app = App::start(
         theme,
+        updated,
         Arc::new(move || {
             let _ = write(&waker, &[1]);
         }),
@@ -123,8 +124,7 @@ pub fn run(theme: ThemeMode) -> Result<(), String> {
     }
     let Window { app, .. } = window;
     drop(conn);
-    app.finish();
-    Ok(())
+    app.finish()
 }
 
 fn open(app: App) -> Result<(Connection<Window>, Window), String> {

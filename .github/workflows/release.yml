@@ -1,0 +1,75 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --release --locked -p stoa-app -p stoactl
+      - name: Check the version
+        shell: bash
+        run: ./scripts/check-release.sh target/release .exe
+      - run: ./packaging/windows/package.ps1 target/release dist
+      - name: Install and remove it
+        run: |
+          $version = (& ./target/release/stoactl.exe --version).Split(' ')[1]
+          $silent = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          Start-Process -Wait "dist/stoa-$version-windows-x64-setup.exe" $silent
+          $folder = "$env:LOCALAPPDATA/Programs/Stoa Hub"
+          if ((& "$folder/stoactl.exe" --version) -ne "stoactl $version") { throw 'stoactl was not installed' }
+          Start-Process -Wait "$folder/unins000.exe" $silent
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: windows, path: dist, if-no-files-found: error }
+
+  linux:
+    # A newer system raises the minimum glibc of the programs.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --release --locked -p stoa-app -p stoactl
+      - name: Check the version
+        run: ./scripts/check-release.sh target/release
+      - run: ./packaging/linux/package.sh target/release dist
+      - name: Install and start it on Debian 12
+        run: |
+          docker run --rm -v "$PWD/dist:/dist:ro" debian:12 bash -c '
+            set -e
+            mkdir /stoa && tar -xzf /dist/stoa-*.tar.gz -C /stoa --strip-components=1
+            /stoa/install.sh && ~/.local/bin/stoa --version && ~/.local/bin/stoactl --version
+            /stoa/install.sh --uninstall && [ ! -e ~/.local/bin/stoa ]'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: linux, path: dist, if-no-files-found: error }
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: dist, merge-multiple: true }
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum stoa-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Stoa Hub $GITHUB_REF_NAME" --generate-notes stoa-* SHA256SUMS.txt

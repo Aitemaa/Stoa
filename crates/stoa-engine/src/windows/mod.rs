@@ -62,6 +62,51 @@ pub fn find(_: &Paths, app: &App) -> Result<Option<(Installed, PathBuf)>> {
     }))
 }
 
+pub fn own_owner(_: &Paths, app: &App, program: &Path) -> Result<Owner> {
+    let is_same = |(_, entry): (&Windows, Entry)| {
+        let installed = entry.folder.canonicalize().ok();
+        installed.is_some() && installed == program.parent().and_then(|p| p.canonicalize().ok())
+    };
+    Ok(match entry(app).is_some_and(is_same) {
+        true => Owner::Stoa,
+        false => Owner::Elsewhere,
+    })
+}
+
+pub fn update_own(
+    paths: &Paths,
+    fetch: &dyn Fetch,
+    app: &App,
+    job: &mut Job,
+    program: &Path,
+) -> Result<Outcome> {
+    let (windows, entry) = entry(app).ok_or_else(|| Error::NotInstalled(app.name.clone()))?;
+    if process::running_in(&entry.folder).len() > 1 {
+        return Err(Error::Failed(
+            "Another Stoa program is open. Close it and try again.".into(),
+        ));
+    }
+    let (folder, setup, locked) = get_setup(paths, fetch, windows, job)?;
+    (job.progress)(Step::Installing);
+    let log = new_log(paths, &app.id)?;
+    let mut arguments = setup_arguments(entry.scope, &log);
+    let window = entry.folder.join(&windows.setup.exe);
+    if program.file_name() == window.file_name() {
+        arguments.push_str(&format!(" /REOPEN=\"{}\"", window.display()));
+    }
+    process::start(&setup, &arguments)?;
+    drop(locked);
+    folder.keep();
+    Ok(Outcome {
+        reopened: false,
+        is_finishing: true,
+    })
+}
+
+pub fn start_updated(_: &Path, _: &str) -> Result<()> {
+    Ok(())
+}
+
 pub fn is_running(_: &Paths, app: &App) -> bool {
     entry(app).is_some_and(|(_, entry)| !process::running_in(&entry.folder).is_empty())
 }
@@ -100,6 +145,31 @@ pub fn install(paths: &Paths, fetch: &dyn Fetch, app: &App, job: &mut Job) -> Re
     let before = Entry::find(&windows.setup.app_id);
     check_can_close(app, windows, before.as_ref(), job)?;
 
+    let (folder, setup, locked) = get_setup(paths, fetch, windows, job)?;
+
+    let running = match &before {
+        Some(entry) => close(app, windows, entry, job)?,
+        None => None,
+    };
+    (job.progress)(Step::Installing);
+    let result = run_setup(paths, app, windows, before.as_ref(), job.choices, &setup);
+    drop((locked, folder));
+    let reopened = running.is_some_and(|(program, arguments)| {
+        is_program(&program) && process::start(&program, &arguments).is_ok()
+    });
+    result?;
+    Ok(Outcome {
+        reopened,
+        is_finishing: false,
+    })
+}
+
+fn get_setup(
+    paths: &Paths,
+    fetch: &dyn Fetch,
+    windows: &Windows,
+    job: &mut Job,
+) -> Result<(DownloadFolder, PathBuf, fs::File)> {
     let folder = DownloadFolder::create(paths)?;
     let setup = folder.path().join("setup.exe");
     let total = windows.download.size;
@@ -115,22 +185,24 @@ pub fn install(paths: &Paths, fetch: &dyn Fetch, app: &App, job: &mut Job) -> Re
     if job.cancel.load(Ordering::Relaxed) {
         return Err(Error::Cancelled);
     }
+    Ok((folder, setup, locked))
+}
 
-    let running = match &before {
-        Some(entry) => close(app, windows, entry, job)?,
-        None => None,
-    };
-    (job.progress)(Step::Installing);
-    let result = run_setup(paths, app, windows, before.as_ref(), job.choices, &setup);
-    drop(locked);
-    let reopened = running.is_some_and(|(program, arguments)| {
-        is_program(&program) && process::start(&program, &arguments).is_ok()
-    });
-    result?;
-    Ok(Outcome { reopened })
+fn setup_arguments(scope: Scope, log: &Path) -> String {
+    format!(
+        "{SILENT} /SP- /NOCLOSEAPPLICATIONS {} /LOG=\"{}\"",
+        scope.flag(),
+        log.display()
+    )
 }
 
 pub fn uninstall(paths: &Paths, app: &App, job: &mut Job) -> Result<Vec<PathBuf>> {
+    if app.is_own() {
+        return Err(Error::NotOurs(format!(
+            "Remove {} in the Windows settings, under Apps.",
+            app.name
+        )));
+    }
     let (windows, entry) = entry(app).ok_or_else(|| Error::NotInstalled(app.name.clone()))?;
     if !is_program(&entry.uninstaller) {
         return Err(Error::Failed(format!(
@@ -171,11 +243,7 @@ fn run_setup(
 ) -> Result<()> {
     let log = new_log(paths, &app.id)?;
     let scope = before.map_or(Scope::CurrentUser, |entry| entry.scope);
-    let mut arguments = format!(
-        "{SILENT} /SP- /NOCLOSEAPPLICATIONS {} /LOG=\"{}\"",
-        scope.flag(),
-        log.display()
-    );
+    let mut arguments = setup_arguments(scope, &log);
     if before.is_none() {
         let tasks = &windows.setup.tasks;
         let picked: Vec<&str> = tasks

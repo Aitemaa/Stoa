@@ -33,7 +33,7 @@ const fn release(
     }
 }
 
-const RELEASES: [Release; 7] = [
+const RELEASES: [Release; 8] = [
     release("klio", "0.1.5", Some("0.1.5"), 2_100_000, 267_000),
     release("argus", "0.1.6", Some("0.1.6"), 2_600_000, 826_000),
     release("rhea", "0.3.1", Some("0.3.0"), 3_000_000, 810_000),
@@ -41,6 +41,7 @@ const RELEASES: [Release; 7] = [
     release("lyra", "0.1.7", None, 5_400_000, 6_500_000),
     release("iris", "0.2.5", Some("0.2.4"), 2_800_000, 1_300_000),
     release("golem", "0.3.1", None, 2_800_000, 634_000),
+    release("stoa", "99.0.0", Some("0.1.0"), 1_600_000, 1_200_000),
 ];
 
 const NOTES: &str = "\
@@ -60,6 +61,12 @@ fn rows(all_new: bool) -> Vec<Row> {
             Some(row(app.clone(), release, all_new))
         })
         .collect()
+}
+
+fn apps(all_new: bool) -> Vec<Row> {
+    let mut rows = rows(all_new);
+    rows.retain(|r| !r.app.is_own());
+    rows
 }
 
 fn row(mut app: Value, release: &Release, all_new: bool) -> Row {
@@ -85,7 +92,7 @@ fn row(mut app: Value, release: &Release, all_new: bool) -> Row {
     Row { app, found }
 }
 
-pub const VIEWS: [&str; 10] = [
+pub const VIEWS: [&str; 11] = [
     "home",
     "app",
     "progress",
@@ -95,6 +102,7 @@ pub const VIEWS: [&str; 10] = [
     "uninstall",
     "install",
     "offline",
+    "own-update",
     "help",
 ];
 
@@ -132,6 +140,14 @@ pub fn view(name: &str, theme: ThemeMode) -> Option<Ui> {
             let lost = Error::Network(String::new());
             after(home(theme), Event::Checked(Err(lost)))
         }
+        "own-update" => {
+            let mut ui = home(theme);
+            ui.own = rows(false)
+                .into_iter()
+                .find(|r| r.app.is_own())
+                .map(Box::new);
+            Some(ui)
+        }
         "help" => {
             let mut ui = home(theme);
             ui.activate(Action::Help);
@@ -144,7 +160,8 @@ pub fn view(name: &str, theme: ThemeMode) -> Option<Ui> {
 fn home(theme: ThemeMode) -> Ui {
     let mut ui = Ui::new(theme, NOW);
     ui.handle(Event::Local(Local {
-        rows: rows(false),
+        rows: apps(false),
+        own: None,
         old: Vec::new(),
         last_check: Some(NOW - 130),
         auto_check: true,
@@ -155,7 +172,7 @@ fn home(theme: ThemeMode) -> Ui {
 
 fn first_run(theme: ThemeMode) -> Ui {
     let mut ui = home(theme);
-    ui.rows = rows(true);
+    ui.rows = apps(true);
     ui.last_check = Some(NOW);
     ui.selected = 0;
     ui

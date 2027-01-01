@@ -1,11 +1,17 @@
 use stoa_core::AppState;
 
-use super::{BUTTON, Button, HEADER, Look, Status, View, short, status, tidy};
+use super::{BUTTON, Button, HEADER, Look, Status, View, amount, short, status, tidy};
 use crate::{
     canvas::{Rect, Style},
     icons::Icon,
-    state::{Action, Activity, Banner, Kind, Row},
+    state::{Action, Activity, Kind, Row},
 };
+
+struct Note {
+    icon: Option<Icon>,
+    text: String,
+    button: Option<Button<'static>>,
+}
 
 const SMALL: Style = Style::regular(13.0, 17.0);
 
@@ -25,54 +31,101 @@ impl View<'_> {
     }
 
     fn banner_height(&self) -> f32 {
-        let Some(banner) = &self.ui.banner else {
-            return 0.0;
-        };
-        12.0 + self.banner_box(banner).1
+        self.note()
+            .map_or(0.0, |note| 12.0 + self.note_box(&note).1)
     }
 
-    fn banner_box(&self, banner: &Banner) -> (Vec<String>, f32) {
-        let room = self.w - 32.0 - if banner.can_retry { 166.0 } else { 78.0 };
-        let text = self.c.wrap(&banner.text, room, Style::regular(13.5, 19.0));
+    fn note(&self) -> Option<Note> {
+        let ui = self.ui;
+        if let Some(banner) = &ui.banner {
+            let (icon, button) = if banner.can_retry {
+                let retry = Button::new("Try again", Look::Line, Action::Retry);
+                let enabled = !ui.checking;
+                (Icon::Offline, Button { enabled, ..retry })
+            } else {
+                let close = Button::icon(Icon::Close, Look::Quiet, Action::CloseBanner);
+                (Icon::Help, close)
+            };
+            return Some(Note {
+                icon: Some(icon),
+                text: banner.text.clone(),
+                button: Some(button),
+            });
+        }
+        let own = ui.own_update()?;
+        let name = format!("{} {}", own.app.name, own.app.version);
+        let (text, button) = match (ui.activity.get(&own.app.id), own.found.state) {
+            (Some(Activity::Failed { why, .. }), _) => (
+                format!("{} wasn't updated. {why}", own.app.name),
+                "Try again",
+            ),
+            (Some(Activity::Waiting), _) => (format!("{name} comes after the apps."), "Skip"),
+            (Some(Activity::Starting), _) => (format!("Downloading {name}"), "Cancel"),
+            (Some(Activity::Downloading { done, total }), _) => {
+                let amount = amount(*done, *total);
+                (format!("Downloading {name}, {amount}"), "Cancel")
+            }
+            (Some(_), _) => (
+                format!("Installing {name}. Stoa opens again by itself."),
+                "",
+            ),
+            (None, AppState::ManagedByPacman) => {
+                (format!("{name} is available. Update it with pacman."), "")
+            }
+            (None, AppState::InstalledElsewhere) => (
+                format!("{name} is available. This copy can't update itself."),
+                "Download",
+            ),
+            (None, _) => (format!("{name} is available."), "Update Stoa"),
+        };
+        let action = match own.found.state {
+            AppState::InstalledElsewhere => {
+                Some(Action::Link(format!("{}/releases/latest", own.app.repo)))
+            }
+            _ => ui.main_action(own),
+        };
+        Some(Note {
+            icon: None,
+            text,
+            button: action
+                .filter(|_| !button.is_empty())
+                .map(|action| Button::new(button, Look::Line, action)),
+        })
+    }
+
+    fn note_box(&self, note: &Note) -> (Vec<String>, f32) {
+        let button = note.button.as_ref();
+        let button = button.map_or(0.0, |b| self.button_width(b) + 10.0);
+        let room = self.w - 32.0 - 44.0 - 14.0 - button;
+        let text = self.c.wrap(&note.text, room, Style::regular(13.5, 19.0));
         let h = (text.len() as f32 * 19.0 + 20.0).max(54.0);
         (text, h)
     }
 
     fn banner(&mut self) {
-        let Some(banner) = &self.ui.banner else {
+        let Some(note) = self.note() else {
             return;
         };
-        let (text, h) = self.banner_box(banner);
+        let (text, h) = self.note_box(&note);
         let under = Rect::new(0.0, HEADER, self.w, 12.0 + h);
         self.c.fill(under, 0.0, self.pal.bg);
         let area = Rect::new(16.0, HEADER + 12.0, self.w - 32.0, h);
         self.c.border(area, 12.0, 1.0, self.pal.line_strong);
-        let icon = if banner.can_retry {
-            Icon::Offline
-        } else {
-            Icon::Help
-        };
         let middle = area.y + h / 2.0;
-        self.c
-            .icon(icon, area.x + 14.0, middle - 9.0, 18.0, 1.75, self.pal.text);
+        match note.icon {
+            Some(icon) => {
+                let (x, y) = (area.x + 14.0, middle - 9.0);
+                self.c.icon(icon, x, y, 18.0, 1.75, self.pal.text);
+            }
+            None => {
+                self.c.app_icon("stoa", area.x + 11.0, middle - 12.0, 24.0);
+            }
+        }
         let style = Style::regular(13.5, 19.0);
         let top = middle - text.len() as f32 * 9.5;
         self.lines(&text, area.x + 44.0, top, style, self.pal.text);
-        let button = if banner.can_retry {
-            Button::new("Try again", Look::Line, Action::Retry)
-        } else {
-            Button::icon(Icon::Close, Look::Quiet, Action::CloseBanner)
-        };
-        self.buttons_right(
-            area.right() - 10.0,
-            middle - 16.0,
-            32.0,
-            8.0,
-            vec![Button {
-                enabled: !(banner.can_retry && self.ui.checking),
-                ..button
-            }],
-        );
+        let buttons = note.button.into_iter().collect();
+        self.buttons_right(area.right() - 10.0, middle - 16.0, 32.0, 8.0, buttons);
     }
 
     fn home_header(&mut self) {

@@ -1,0 +1,8 @@
+// Stoa Hub: optional Niri window rule. Include it in ~/.config/niri/config.kdl
+
+window-rule {
+    match app-id=r#"^stoa$"#
+    open-floating true
+    default-column-width { fixed 880; }
+    default-window-height { fixed 620; }
+}

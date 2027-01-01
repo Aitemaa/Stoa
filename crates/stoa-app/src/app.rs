@@ -6,6 +6,7 @@ use stoa_ui::{Assets, Command, Key, Target, Ui};
 
 use crate::controller::{Controller, Wake};
 
+const OWN_VERSION: &str = env!("CARGO_PKG_VERSION");
 const FIRST_FRAME_WAIT: Duration = Duration::from_millis(40);
 
 pub struct App {
@@ -13,16 +14,26 @@ pub struct App {
     controller: Controller,
     assets: Assets,
     is_closing: bool,
+    updated_to: Option<String>,
 }
 
 impl App {
-    pub fn start(theme: ThemeMode, wake: Wake) -> Result<Self, String> {
+    pub fn start(theme: ThemeMode, updated: Option<&str>, wake: Wake) -> Result<Self, String> {
         let engine = Engine::from_env().map_err(|e| e.to_string())?;
+        let mut ui = Ui::new(theme, now());
+        match updated {
+            None => {}
+            Some(OWN_VERSION) => ui.say(format!("Stoa Hub was updated to {OWN_VERSION}.")),
+            Some(wanted) => ui.say(format!(
+                "Stoa Hub {wanted} couldn't be installed, so this is still {OWN_VERSION}."
+            )),
+        }
         Ok(Self {
-            ui: Ui::new(theme, now()),
+            ui,
             controller: Controller::start(engine, wake),
             assets: Assets::load(),
             is_closing: false,
+            updated_to: None,
         })
     }
 
@@ -54,8 +65,12 @@ impl App {
         self.is_closing
     }
 
-    pub fn finish(self) {
-        self.controller.finish();
+    pub fn finish(self) -> Result<(), String> {
+        let engine = self.controller.finish();
+        match self.updated_to {
+            Some(version) => engine.start_updated(&version).map_err(|e| e.to_string()),
+            None => Ok(()),
+        }
     }
 
     pub fn paint_bgra(&mut self, mut target: Target) {
@@ -68,7 +83,10 @@ impl App {
 
     fn run_commands(&mut self) {
         for command in std::mem::take(&mut self.ui.out) {
-            self.is_closing |= matches!(command, Command::Close);
+            self.is_closing |= matches!(command, Command::Close | Command::Restart(_));
+            if let Command::Restart(version) = &command {
+                self.updated_to = Some(version.clone());
+            }
             self.controller.run(command);
         }
     }

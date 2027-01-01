@@ -11,6 +11,7 @@ pub const TRUSTED_KEYS: [&str; 2] = [
     include_str!("../../../catalog/keys/backup.pub"),
 ];
 
+pub const OWN_ID: &str = "stoa";
 const OWNER_URL: &str = "https://github.com/Aitemaa/";
 const LETTERS: u8 = 13;
 const MAX_CATALOG_BYTES: usize = 1 << 20;
@@ -194,6 +195,10 @@ impl Catalog {
 }
 
 impl App {
+    pub fn is_own(&self) -> bool {
+        self.id == OWN_ID
+    }
+
     fn validate(&self) -> Result<(), String> {
         check(
             !self.id.is_empty() && self.id.bytes().all(|b| b.is_ascii_lowercase()),

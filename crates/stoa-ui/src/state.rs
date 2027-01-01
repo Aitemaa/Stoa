@@ -54,12 +54,14 @@ pub enum Command {
     OpenLog(PathBuf),
     RemoveOld(OldApp),
     SetAutoCheck(bool),
+    Restart(String),
     Close,
 }
 
 #[derive(Debug)]
 pub struct Local {
     pub rows: Vec<Row>,
+    pub own: Option<Box<Row>>,
     pub old: Vec<OldApp>,
     pub last_check: Option<u64>,
     pub auto_check: bool,
@@ -197,6 +199,7 @@ pub struct Ui {
     pub theme: ThemeMode,
     pub now: u64,
     pub rows: Vec<Row>,
+    pub own: Option<Box<Row>>,
     pub old: Vec<OldApp>,
     pub last_check: Option<u64>,
     pub auto_check: bool,
@@ -232,6 +235,7 @@ impl Ui {
             theme,
             now,
             rows: Vec::new(),
+            own: None,
             old: Vec::new(),
             last_check: None,
             auto_check: true,
@@ -263,7 +267,21 @@ impl Ui {
     }
 
     pub fn row(&self, id: &str) -> Option<&Row> {
-        self.rows.iter().find(|r| r.app.id == id)
+        self.rows
+            .iter()
+            .chain(self.own.as_deref())
+            .find(|r| r.app.id == id)
+    }
+
+    pub fn own_update(&self) -> Option<&Row> {
+        self.own.as_deref().filter(|own| {
+            let installed = own.found.installed.and_then(|i| i.version);
+            installed < own.app.version.parse().ok()
+        })
+    }
+
+    fn is_updating_own(&self) -> bool {
+        self.current.as_ref().is_some_and(|w| w.app.is_own())
     }
 
     pub fn updates(&self) -> impl Iterator<Item = &Row> {
@@ -382,6 +400,7 @@ impl Ui {
 
     fn replace_rows(&mut self, local: Local) {
         self.rows = local.rows;
+        self.own = local.own;
         self.old = local.old;
         self.last_check = local.last_check;
         self.auto_check = local.auto_check;
@@ -466,9 +485,13 @@ impl Ui {
             return;
         };
         self.finished += 1;
-        let id = work.app.id;
+        let id = work.app.id.clone();
         self.activity.remove(&id);
         match result {
+            Ok(_) if work.app.is_own() => {
+                self.out.push(Command::Restart(work.app.version));
+                return;
+            }
             Ok(removed) => {
                 if let Some(first) = removed.changed_files.first() {
                     let more = match removed.changed_files.len() {
@@ -503,7 +526,7 @@ impl Ui {
     }
 
     fn add(&mut self, id: &str, kind: Kind, close_running: bool, choices: Option<Vec<String>>) {
-        if !self.is_idle(id) {
+        if !self.is_idle(id) || self.is_updating_own() {
             return;
         }
         let Some(app) = self.row(id).map(|r| r.app.clone()) else {
@@ -511,12 +534,15 @@ impl Ui {
         };
         self.activity.insert(id.to_string(), Activity::Waiting);
         self.batch += 1;
-        self.queue.push_back(Work {
+        let own_is_last = self.queue.back().is_some_and(|w| w.app.is_own());
+        let at = self.queue.len() - usize::from(own_is_last);
+        let work = Work {
             app,
             kind,
             close_running,
             choices,
-        });
+        };
+        self.queue.insert(at, work);
         if self.current.is_none() {
             self.start_next();
         }

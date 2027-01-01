@@ -131,7 +131,18 @@ impl World {
         files: &[TarEntry],
         list: &[(&str, &str)],
     ) -> App {
-        let body = tarball(&format!("klio-{version}-linux-x64"), files);
+        self.publish_as("klio", serial, version, files, list)
+    }
+
+    fn publish_as(
+        &self,
+        id: &str,
+        serial: u64,
+        version: &str,
+        files: &[TarEntry],
+        list: &[(&str, &str)],
+    ) -> App {
+        let body = tarball(&format!("{id}-{version}-linux-x64"), files);
         let url =
             format!("https://github.com/Aitemaa/Klio/releases/download/v{version}/klio.tar.gz");
         let list: Vec<_> = list
@@ -154,7 +165,7 @@ impl World {
         let json = serde_json::json!({
             "schema": 1, "serial": serial, "generated": "",
             "apps": [{
-                "id": "klio", "name": "Klio Pad", "letter": 0, "summary": "", "replaces": "",
+                "id": id, "name": "Klio Pad", "letter": 0, "summary": "", "replaces": "",
                 "license": "MIT", "repo": "https://github.com/Aitemaa/Klio", "version": version,
                 "released": "", "notes": "", "version_probe": true,
                 "linux": {
@@ -608,4 +619,73 @@ fn old_versions_are_found_and_only_their_program_files_removed() {
             .at("config/io.github.aitemaa.kavox/settings.json")
             .exists()
     );
+}
+
+const OWN_LIST: [(&str, &str); 2] = [("stoa", "bin/stoa"), ("stoactl", "bin/stoactl")];
+
+fn own_world(folder: &str, started: &str) -> World {
+    let mut world = World::new();
+    fs::create_dir(world.at(folder)).unwrap();
+    for (name, _) in OWN_LIST {
+        fs::write(world.at(folder).join(name), "the old program").unwrap();
+    }
+    let program = world.at(folder).canonicalize().unwrap().join(started);
+    world.engine = world.engine.running_from(program);
+    world
+}
+
+fn publish_own(world: &World, serial: u64, version: &str) -> App {
+    let files = OWN_LIST.map(|(name, _)| (name, 0o755, script(version)));
+    world.publish_as("stoa", serial, version, &files, &OWN_LIST)
+}
+
+#[test]
+fn stoa_updates_its_own_copy_while_it_runs() {
+    for started in ["stoa", "stoactl"] {
+        let world = own_world("bin", started);
+        let same = publish_own(&world, 1, env!("CARGO_PKG_VERSION"));
+        assert_eq!(world.state(&same), AppState::Current);
+        let app = publish_own(&world, 2, "99.0.0");
+        let found = world.engine.inspect(&app).unwrap();
+        assert_eq!(found.state, AppState::UpdateAvailable);
+        assert!(found.path.unwrap().ends_with("bin/stoa"));
+        assert!(!world.engine.is_running(&app));
+
+        world.install(&app, false).unwrap();
+        for (name, _) in OWN_LIST {
+            assert_eq!(
+                world.read(&format!("bin/{name}")),
+                "#!/bin/sh\necho klio 99.0.0\n"
+            );
+        }
+        assert_eq!(world.program_files(), ["bin/stoa", "bin/stoactl"]);
+        world.uninstall(&app).unwrap();
+        assert!(world.program_files().is_empty());
+    }
+}
+
+#[test]
+fn a_bad_update_leaves_stoa_as_it_was() {
+    let world = own_world("bin", "stoa");
+    let app = publish_own(&world, 1, "99.0.0");
+    world
+        .web
+        .change(&app.linux.as_ref().unwrap().download.url, |body| {
+            body[50] ^= 1
+        });
+    let result = world.install(&app, false);
+    assert!(matches!(result, Err(Error::Verification(_))));
+    assert_eq!(world.read("bin/stoa"), "the old program");
+}
+
+#[test]
+fn a_loose_copy_of_stoa_does_not_update_itself() {
+    let world = own_world("unpacked", "stoa");
+    let app = publish_own(&world, 1, "99.0.0");
+    assert_eq!(world.state(&app), AppState::InstalledElsewhere);
+    let Err(Error::NotOurs(why)) = world.install(&app, false) else {
+        panic!("it was installed");
+    };
+    assert!(why.contains("/releases/latest"), "{why}");
+    assert!(world.program_files().is_empty());
 }

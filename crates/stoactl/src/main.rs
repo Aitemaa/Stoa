@@ -27,7 +27,7 @@ usage: stoactl <command>
   --choices <a,b|none>     what the installer sets up, on a first install on Windows
   --version, --help
 
-apps: klio argus rhea enki lyra iris golem";
+apps: klio argus rhea enki lyra iris golem stoa";
 
 enum Failure {
     Engine(Error),
@@ -271,6 +271,7 @@ fn update_all(engine: &Engine, consent: Consent) -> Result<(), Failure> {
             updates.push(app);
         }
     }
+    updates.sort_by_key(|app| app.is_own());
     if updates.is_empty() {
         return Err(Failure::NothingToDo("Everything is up to date.".into()));
     }
@@ -320,6 +321,10 @@ fn change(
     );
     progress.clear();
     let outcome = result?;
+    if outcome.is_finishing {
+        println!("{} {} is being installed.", app.name, app.version);
+        return Ok(());
+    }
     let reopened = if outcome.reopened {
         " and opened again"
     } else {

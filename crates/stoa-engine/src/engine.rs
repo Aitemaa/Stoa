@@ -1,5 +1,5 @@
 use std::{
-    fs,
+    env, fs,
     path::{Path, PathBuf},
     sync::atomic::AtomicBool,
     time::{SystemTime, UNIX_EPOCH},
@@ -22,6 +22,7 @@ pub struct Engine {
     paths: Paths,
     fetch: Box<dyn Fetch>,
     keys: Vec<String>,
+    program: PathBuf,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,6 +49,8 @@ pub struct Installation {
 #[derive(Debug, Default)]
 pub struct Outcome {
     pub reopened: bool,
+    /// Stoa's own installer has started and waits for this program to end.
+    pub is_finishing: bool,
 }
 
 #[derive(Debug, Default)]
@@ -58,12 +61,25 @@ pub struct Removed {
 
 impl Engine {
     pub fn from_env() -> Result<Self> {
+        #[cfg(feature = "test-catalog")]
+        if let Some(engine) = crate::test_catalog::engine() {
+            return engine;
+        }
         let keys = catalog::TRUSTED_KEYS.map(String::from).to_vec();
         Ok(Self::new(Paths::from_env()?, platform::fetcher(), keys))
     }
 
     pub fn new(paths: Paths, fetch: Box<dyn Fetch>, keys: Vec<String>) -> Self {
-        Self { paths, fetch, keys }
+        Self {
+            paths,
+            fetch,
+            keys,
+            program: env::current_exe().unwrap_or_default(),
+        }
+    }
+
+    pub fn running_from(self, program: PathBuf) -> Self {
+        Self { program, ..self }
     }
 
     pub fn paths(&self) -> &Paths {
@@ -111,7 +127,12 @@ impl Engine {
     }
 
     pub fn inspect(&self, app: &App) -> Result<Installation> {
-        let (installed, path) = match platform::find(&self.paths, app)? {
+        let found = if app.is_own() {
+            Some(self.find_own(app)?)
+        } else {
+            platform::find(&self.paths, app)?
+        };
+        let (installed, path) = match found {
             Some((installed, path)) => (Some(installed), Some(path)),
             None => (None, None),
         };
@@ -123,8 +144,17 @@ impl Engine {
         })
     }
 
+    fn find_own(&self, app: &App) -> Result<(Installed, PathBuf)> {
+        let installed = Installed {
+            owner: platform::own_owner(&self.paths, app, &self.program)?,
+            version: env!("CARGO_PKG_VERSION").parse().ok(),
+        };
+        let window = format!("{}{}", app.id, env::consts::EXE_SUFFIX);
+        Ok((installed, self.program.with_file_name(window)))
+    }
+
     pub fn is_running(&self, app: &App) -> bool {
-        platform::is_running(&self.paths, app)
+        !app.is_own() && platform::is_running(&self.paths, app)
     }
 
     pub fn can_close(&self, app: &App) -> bool {
@@ -137,10 +167,17 @@ impl Engine {
                 "{} is managed by pacman. Update it with pacman.",
                 app.name
             ))),
+            AppState::InstalledElsewhere if app.is_own() => Err(Error::NotOurs(format!(
+                "This copy of {} can't update itself, because it was not installed. Get the new version at {}/releases/latest.",
+                app.name, app.repo
+            ))),
             AppState::InstalledElsewhere => Err(Error::NotOurs(format!(
                 "{} is already installed in a folder Stoa doesn't manage. Remove that copy first.",
                 app.name
             ))),
+            _ if app.is_own() => {
+                platform::update_own(&self.paths, self.fetch.as_ref(), app, job, &self.program)
+            }
             _ => platform::install(&self.paths, self.fetch.as_ref(), app, job),
         }
     }
@@ -156,6 +193,11 @@ impl Engine {
     pub fn open(&self, app: &App) -> Result<()> {
         let path = self.inspect(app)?.path;
         platform::open(&path.ok_or_else(|| Error::NotInstalled(app.name.clone()))?)
+    }
+
+    /// Starts the version that replaced this one. Windows leaves that to the installer.
+    pub fn start_updated(&self, version: &str) -> Result<()> {
+        platform::start_updated(&self.program, version)
     }
 
     pub fn open_link(&self, url: &str) -> Result<()> {

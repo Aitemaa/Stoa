@@ -117,7 +117,7 @@ impl Staged {
             .map(|file| {
                 let target = &file.target;
                 let old = sibling(target, "stoa-old");
-                let result = match fs::rename(target, &old) {
+                let result = match keep_old(target, &old) {
                     Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
                     _ => fs::rename(sibling(target, "stoa-new"), target),
                 };
@@ -131,6 +131,11 @@ impl Staged {
             })
             .collect()
     }
+}
+
+/// A second name for the same file, so the program is never missing, not even for a moment.
+fn keep_old(target: &Path, old: &Path) -> io::Result<()> {
+    fs::hard_link(target, old).or_else(|_| fs::rename(target, old))
 }
 
 impl Drop for Staged {
@@ -150,6 +155,7 @@ pub fn recover(paths: &Paths) -> Result<()> {
         let old = sibling(&file.target, "stoa-old");
         if old.symlink_metadata().is_ok() {
             fs::rename(&old, &file.target).map_err(|e| Error::io("restore", &file.target, &e))?;
+            remove(&old)?;
         } else if !file.replaces {
             remove(&file.target)?;
         }
