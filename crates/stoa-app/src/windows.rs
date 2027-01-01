@@ -19,7 +19,8 @@ use windows_sys::{
             },
             Gdi::{
                 BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BeginPaint, DIB_RGB_COLORS, EndPaint,
-                InvalidateRect, PAINTSTRUCT, SetDIBitsToDevice,
+                GetMonitorInfoW, InvalidateRect, MONITOR_DEFAULTTONEAREST, MONITORINFO,
+                MonitorFromWindow, PAINTSTRUCT, SetDIBitsToDevice,
             },
         },
         System::{LibraryLoader::GetModuleHandleW, Threading::CreateMutexW},
@@ -34,13 +35,14 @@ use windows_sys::{
             WindowsAndMessaging::{
                 CREATESTRUCTW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow,
                 DispatchMessageW, FindWindowW, GWLP_USERDATA, GetClientRect, GetMessageW,
-                GetWindowLongPtrW, IDC_ARROW, IsIconic, LoadCursorW, LoadIconW, MB_ICONERROR,
-                MINMAXINFO, MSG, MessageBoxW, PostMessageW, PostQuitMessage, RegisterClassW,
-                SW_RESTORE, SW_SHOW, SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow, SetTimer,
-                SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage, WM_APP, WM_CHAR,
-                WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_KEYDOWN,
-                WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_PAINT,
-                WM_SETTINGCHANGE, WM_SIZE, WM_TIMER, WNDCLASSW, WS_OVERLAPPEDWINDOW,
+                GetWindowLongPtrW, GetWindowRect, IDC_ARROW, IsIconic, LoadCursorW, LoadIconW,
+                MB_ICONERROR, MINMAXINFO, MSG, MessageBoxW, PostMessageW, PostQuitMessage,
+                RegisterClassW, SW_RESTORE, SW_SHOW, SWP_NOACTIVATE, SWP_NOZORDER,
+                SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+                TranslateMessage, WM_APP, WM_CHAR, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND,
+                WM_GETMINMAXINFO, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+                WM_MOUSEWHEEL, WM_NCCREATE, WM_PAINT, WM_SETTINGCHANGE, WM_SIZE, WM_TIMER,
+                WNDCLASSW, WS_OVERLAPPEDWINDOW,
             },
         },
     },
@@ -114,6 +116,7 @@ pub fn run(mode: ThemeMode, updated: Option<&str>) -> Result<(), String> {
         wake_handle.store(handle as isize, Ordering::Release);
         (*window).dpi = GetDpiForWindow(handle).max(96);
         (*window).color_title_bar();
+        fit_on_screen(handle);
         (*window).app.wait_for_apps();
         PostMessageW(handle, WM_WAKE, 0, 0);
         SetTimer(handle, 1, TICK_MS, None);
@@ -182,6 +185,31 @@ unsafe fn create(window: *mut Window) -> Result<HWND, String> {
             ));
         }
         Ok(handle)
+    }
+}
+
+/// Keeps a new window out from under the taskbar of a small screen.
+fn fit_on_screen(handle: HWND) {
+    let mut window = RECT::default();
+    let mut monitor = MONITORINFO {
+        cbSize: mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: both structures are valid for the calls, and `cbSize` is the size of the second.
+    unsafe {
+        let screen = MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST);
+        if GetWindowRect(handle, &raw mut window) == 0
+            || GetMonitorInfoW(screen, &raw mut monitor) == 0
+        {
+            return;
+        }
+        let free = monitor.rcWork;
+        let width = (window.right - window.left).min(free.right - free.left);
+        let height = (window.bottom - window.top).min(free.bottom - free.top);
+        let x = window.left.min(free.right - width).max(free.left);
+        let y = window.top.min(free.bottom - height).max(free.top);
+        let flags = SWP_NOACTIVATE | SWP_NOZORDER;
+        SetWindowPos(handle, null_mut(), x, y, width, height, flags);
     }
 }
 

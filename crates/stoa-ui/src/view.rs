@@ -14,7 +14,7 @@ use crate::{
 };
 
 pub const WIDTH: u32 = 880;
-pub const HEIGHT: u32 = 620;
+pub const HEIGHT: u32 = 695;
 pub const MIN_WIDTH: u32 = 560;
 pub const MIN_HEIGHT: u32 = 480;
 

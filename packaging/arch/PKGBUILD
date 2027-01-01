@@ -1,6 +1,6 @@
 # Maintainer: Ignatius Karel <https://github.com/Aitemaa/Stoa>
 pkgname=stoa
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc="Stoa Hub: installs, updates and opens the apps of the KARELIGNATIUS suite"
 arch=('x86_64')
